@@ -21,21 +21,29 @@ public class DrinkAssignedPushNotificationHandler(IPushNotificationService fireb
             .Where(u => userIds.Contains(u.Id) && u.Devices.Any())
             .ToListAsync(ct);
 
+        // A bot earns its drink and hands it out at once, so there's no separate "drink awarded" push for it
+        // (DrinkAwardedPushNotificationHandler): this one says both, and goes to anyone who'd have heard about either.
+        var fromBot = sender.IsBot;
+
         await Parallel.ForEachAsync(users, ct, async (user, _) =>
         {
-            var preference = members[user.Id].DrinkReceivedNotificationPreference;
+            var member = members[user.Id];
+            var preference = member.DrinkReceivedNotificationPreference;
             var isRecipient = user.Id == recipient.UserId;
-            var text = $"Drink assigned to {recipient.Name} by {sender.Name}{quote}";
 
-            if (!isRecipient && preference == NotificationPreference.All)
+            if (!isRecipient && (preference == NotificationPreference.All || (fromBot && member.DrinkAwardedNotificationPreference == NotificationPreference.All)))
             {
+                var (title, text) = fromBot
+                    ? ("Drink Awarded", $"{sender.Name}'s player scored and they gave {recipient.Name} a drink.{quote}")
+                    : ("Drink Assigned", $"Drink assigned to {recipient.Name} by {sender.Name}{quote}");
                 var data = new Dictionary<string, string> { { "lobbyEventType", "DrinkAssigned" }, { "isRelevant", "false" } };
-                await firebaseService.SendLobbyEventNotification(lobby.JoinCode, "Drink Assigned", text, user.PushTokens(), data);
+                await firebaseService.SendLobbyEventNotification(lobby.JoinCode, title, text, user.PushTokens(), data);
             }
             else if (isRecipient && preference != NotificationPreference.None)
             {
+                var text = fromBot ? $"{sender.Name}'s player scored - they gave you a drink!{quote}" : $"{sender.Name} gave you a drink!{quote}";
                 var data = new Dictionary<string, string> { { "lobbyEventType", "DrinkAssigned" }, { "isRelevant", "true" } };
-                await firebaseService.SendLobbyEventNotification(lobby.JoinCode, "🍺 DRINK 🍺", $"{sender.Name} gave you a drink!{quote}", user.PushTokens(), data);
+                await firebaseService.SendLobbyEventNotification(lobby.JoinCode, "🍺 DRINK 🍺", text, user.PushTokens(), data);
             }
         });
     }
