@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import NotificationPreference from '@/enums/notificationPreference'
 import {
+  accountNotificationKeys,
   allNotificationKeys,
   hasPreferenceChanges,
   lobbyNotificationKeys,
   notificationSettings,
+  notificationSummary,
   pickPreferences
 } from '@/helpers/notificationSettings'
 
@@ -46,5 +48,26 @@ describe('hasPreferenceChanges', () => {
 
   it('is true when any setting changed', () => {
     expect(hasPreferenceChanges({ ...saved, chatNotificationPreference: NotificationPreference.All }, saved, lobbyNotificationKeys)).toBe(true)
+  })
+})
+
+describe('accountNotificationKeys', () => {
+  it('with the per-lobby settings, covers every setting once', () => {
+    expect([...lobbyNotificationKeys, ...accountNotificationKeys].sort()).toEqual([...allNotificationKeys].sort())
+  })
+})
+
+describe('notificationSummary', () => {
+  const setting = (key: string) => notificationSettings.find((s) => s.key === key)!
+
+  it('says what the current choice means', () => {
+    const drinks = setting('drinkAwardedNotificationPreference')
+    expect(notificationSummary(drinks, NotificationPreference.None)).toBe("You won't be notified.")
+    expect(notificationSummary(drinks, NotificationPreference.Relevant)).toBe('When one of your picks scores.')
+    expect(notificationSummary(drinks, NotificationPreference.All)).toBe("Whenever anyone's pick scores.")
+  })
+
+  it('treats a choice the setting does not offer as off', () => {
+    expect(notificationSummary(setting('recapNotificationPreference'), NotificationPreference.Relevant)).toBe("You won't be notified.")
   })
 })
