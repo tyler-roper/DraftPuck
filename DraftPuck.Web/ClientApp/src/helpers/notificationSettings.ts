@@ -11,53 +11,87 @@ export type NotificationKey =
 export type LobbyNotificationPreferences = Record<LobbyNotificationKey, NotificationPreference>
 export type NotificationPreferences = Record<NotificationKey, NotificationPreference>
 
-export interface NotificationSetting {
-  key: NotificationKey
-  question: string
-  options: { value: NotificationPreference; label: string }[]
+export interface NotificationOption {
+  value: NotificationPreference
+  /** One short word for the switch: "Off", "Mine", "All". */
+  label: string
+  /** What the player will hear about with this choice, shown under the setting's title. */
+  summary: string
 }
 
-const off = { value: NotificationPreference.None, label: 'Do not notify me.' }
-const always = { value: NotificationPreference.All, label: 'Always notify me.' }
+export interface NotificationSetting {
+  key: NotificationKey
+  /** A uicons name (solid rounded). */
+  icon: string
+  title: string
+  options: NotificationOption[]
+}
 
-/** The questions and choices shown for each setting, in display order. */
+const off: NotificationOption = { value: NotificationPreference.None, label: 'Off', summary: "You won't be notified." }
+const on = (summary: string): NotificationOption => ({ value: NotificationPreference.All, label: 'On', summary })
+
+/** Each setting's title and choices, in display order. */
 export const notificationSettings: NotificationSetting[] = [
   {
     key: 'drinkAwardedNotificationPreference',
-    question: '🚨 When a drink is awarded...',
-    options: [off, { value: NotificationPreference.Relevant, label: "Notify me if it's mine." }, always]
+    icon: 'siren-on',
+    title: 'Drinks awarded',
+    options: [
+      off,
+      { value: NotificationPreference.Relevant, label: 'Mine', summary: 'When one of your picks scores.' },
+      { value: NotificationPreference.All, label: 'All', summary: "Whenever anyone's pick scores." }
+    ]
   },
   {
     key: 'drinkReceivedNotificationPreference',
-    question: '🍺 When a drink is assigned...',
-    options: [off, { value: NotificationPreference.Relevant, label: "Notify me if it's assigned to me." }, always]
+    icon: 'beer',
+    title: 'Drinks handed out',
+    options: [
+      off,
+      { value: NotificationPreference.Relevant, label: 'To me', summary: 'When someone gives you a drink.' },
+      { value: NotificationPreference.All, label: 'All', summary: 'Whenever anyone gives out a drink.' }
+    ]
   },
   {
     key: 'chatNotificationPreference',
-    question: "💬 When there's a new message in chat...",
-    options: [off, { value: NotificationPreference.Relevant, label: "Notify me if I'm mentioned." }, always]
+    icon: 'comment-alt',
+    title: 'Chat',
+    options: [
+      off,
+      { value: NotificationPreference.Relevant, label: '@Me', summary: 'When someone @mentions you.' },
+      { value: NotificationPreference.All, label: 'All', summary: 'Every new message.' }
+    ]
   },
   {
     key: 'pickingStartedNotificationPreference',
-    question: '📌 When picking becomes available for a new game...',
-    options: [off, always]
+    icon: 'alarm-clock',
+    title: 'Picking opens',
+    options: [off, on('When a game opens for picks, 30 minutes before puck drop.')]
   },
   {
     key: 'achievementAwardedNotificationPreference',
-    question: '🏆 When I earn a new achievement...',
-    options: [off, always]
+    icon: 'trophy-star',
+    title: 'Achievements',
+    options: [off, on('When you earn a new one.')]
   },
   {
     key: 'recapNotificationPreference',
-    question: '📊 The day after a lobby, when its recap is ready...',
-    options: [off, always]
+    icon: 'chart-histogram',
+    title: 'Post-game recap',
+    options: [off, on('The day after a lobby, with your awards.')]
   },
   {
     key: 'friendNotificationPreference',
-    question: '🤝 When I get a friend request or a lobby invite...',
-    options: [off, always]
+    icon: 'users-alt',
+    title: 'Friends & invites',
+    options: [off, on('Friend requests and lobby invites.')]
   }
 ]
+
+/** What a setting's current choice means, for the line under its title. */
+export function notificationSummary(setting: NotificationSetting, value: NotificationPreference): string {
+  return (setting.options.find((o) => o.value === value) ?? setting.options[0]!).summary
+}
 
 export const lobbyNotificationKeys: LobbyNotificationKey[] = [
   'drinkAwardedNotificationPreference',
@@ -66,12 +100,14 @@ export const lobbyNotificationKeys: LobbyNotificationKey[] = [
   'pickingStartedNotificationPreference'
 ]
 
-export const allNotificationKeys: NotificationKey[] = [
-  ...lobbyNotificationKeys,
+/** The settings that aren't tied to a lobby, so only the user has them. */
+export const accountNotificationKeys: NotificationKey[] = [
   'achievementAwardedNotificationPreference',
   'recapNotificationPreference',
   'friendNotificationPreference'
 ]
+
+export const allNotificationKeys: NotificationKey[] = [...lobbyNotificationKeys, ...accountNotificationKeys]
 
 /** Just the given settings, copied out of something that has them (a user, or a lobby's settings). */
 export function pickPreferences<K extends NotificationKey>(

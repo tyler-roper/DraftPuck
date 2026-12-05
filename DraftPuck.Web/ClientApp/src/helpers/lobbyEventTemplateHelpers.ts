@@ -1,4 +1,5 @@
 import { escapeHtml } from '@/helpers/htmlHelpers'
+import { memberName } from '@/helpers/memberNameHelpers'
 import LobbyEventTemplate from '@/models/lobbyEventTemplates'
 import TeamColorLookup from '@/models/teamColorLookup'
 import { lightTeamLogoUrl } from '@/helpers/teamLogos'
@@ -14,11 +15,11 @@ export function parseLobbyEventText(lobbyEvent: LobbyEvent, lobby: Lobby, games:
 
   const templates = [
     new LobbyEventTemplate(['{{name}}', '{{senderName}}'], (token, eventText) => {
-      const name = lobby.members.find((m) => m.id === lobbyEvent.lobbyMemberId)?.name ?? '(name)'
+      const name = memberName(lobby, lobbyEvent.lobbyMemberId) ?? '(name)'
       return eventText.replace(token, () => `<strong>${escapeHtml(name)}</strong>`)
     }),
     new LobbyEventTemplate(['{{recipientName}}'], (token, eventText) => {
-      const name = lobby.members.find((m) => m.id === lobbyEvent.lobbyMember2Id)?.name ?? '(recipient)'
+      const name = memberName(lobby, lobbyEvent.lobbyMember2Id) ?? '(recipient)'
       return eventText.replace(token, () => `<strong>${escapeHtml(name)}</strong>`)
     }),
     new LobbyEventTemplate(['{{player}}', '{{newScorer}}'], (token, eventText) => {

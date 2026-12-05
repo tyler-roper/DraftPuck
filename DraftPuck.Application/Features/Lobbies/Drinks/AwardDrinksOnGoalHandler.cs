@@ -66,7 +66,8 @@ public class AwardDrinksOnGoalHandler(IDbContext dbContext, IMediator mediator, 
                 {
                     Code = pick.LobbyMember.Lobby.JoinCode,
                     RecipientLobbyMemberId = recipient.Id,
-                    AssignerUserId = pick.LobbyMember.UserId
+                    AssignerUserId = pick.LobbyMember.UserId,
+                    Message = BotDrinkMessages.Pick(Random.Shared)
                 }));
             }
         }

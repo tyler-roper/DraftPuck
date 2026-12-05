@@ -1,5 +1,6 @@
 ﻿using DraftPuck.Application.Common.Exceptions;
 using DraftPuck.Application.Common.QueryExtensions;
+using DraftPuck.Application.Features.Lobbies.Members;
 using DraftPuck.Application.Features.Lobbies.Picks;
 
 namespace DraftPuck.Application.Features.Lobbies.Management;
@@ -22,6 +23,11 @@ public class GetLobbyByCodeQueryHandler(IDbContext dbContext, IMapper mapper) : 
 
         var lobbyDto = mapper.Map<LobbyDto>(lobby);
         lobbyDto.CanManageAllPicks = await PickPermissions.CanManageAllPicksAsync(dbContext, lobby, request.UserId, ct);
+        lobbyDto.FormerMembers = await dbContext.LobbyMembers
+            .AsNoTracking()
+            .Where(m => m.LobbyId == lobby.Id && m.IsRemoved)
+            .Select(m => new FormerLobbyMemberDto { Id = m.Id, Name = m.Name })
+            .ToListAsync(ct);
 
         // Anyone with the code can see a lobby before joining (the join form checks names, and finished lobbies show
         // results), but the chat is for members. Joining is announced to the lobby; reading this endpoint isn't.
