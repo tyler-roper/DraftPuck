@@ -105,7 +105,7 @@ async function enableAndSave() {
               <router-link :to="{ name: 'Settings' }" @click="emit('close')">default settings</router-link>.
             </template>
           </p>
-          <VNotificationPreferenceFields v-model="preferences" :keys="lobbyNotificationKeys" id-prefix="lobby" dark />
+          <VNotificationPreferenceFields v-model="preferences" :keys="lobbyNotificationKeys" id-prefix="lobby" />
         </div>
         <template v-if="isNotificationSupported">
           <VButton v-if="isNotificationsEnabled" class="btn btn-primary fw-bold w-100 p-3 mt-4" @click="save" :is-loading="isSaving || isLoading"
