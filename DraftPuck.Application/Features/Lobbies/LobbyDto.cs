@@ -15,6 +15,12 @@ public class LobbyDto
     public List<LobbyMemberDto> Members { get; set; } = [];
 
     /// <summary>
+    /// Members who are no longer in the lobby, by name only: feed events still mention them. Set by
+    /// <see cref="Management.GetLobbyByCodeQueryHandler"/>.
+    /// </summary>
+    public List<FormerLobbyMemberDto> FormerMembers { get; set; } = [];
+
+    /// <summary>
     /// Whether the user who fetched the lobby can remove anyone's pick at any time (host or site admin).
     /// Depends on who's asking, so it's only set by <see cref="Management.GetLobbyByCodeQueryHandler"/>.
     /// </summary>

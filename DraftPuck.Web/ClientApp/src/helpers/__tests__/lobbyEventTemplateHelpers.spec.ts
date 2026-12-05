@@ -62,7 +62,17 @@ describe('parseLobbyEventText', () => {
     expect(result.text).toBe("<strong>(Player)</strong>'s goal has been called back.")
   })
 
-  it('uses placeholders for members who are no longer in the lobby', () => {
+  it('names members who are no longer in the lobby', () => {
+    const left = { members: [{ id: 'm1', name: 'Sam' }], formerMembers: [{ id: 'm2', name: 'Alex' }] } as unknown as Lobby
+
+    const joined = parseLobbyEventText(event('{{name}} joined', { lobbyMemberId: 'm2' }), left, games)
+    const drink = parseLobbyEventText(event('{{name}} gave {{recipientName}} a drink'), left, games)
+
+    expect(joined.text).toBe('<strong>Alex</strong> joined')
+    expect(drink.text).toBe('<strong>Sam</strong> gave <strong>Alex</strong> a drink')
+  })
+
+  it('uses placeholders for members it cannot find', () => {
     const result = parseLobbyEventText(event('{{name}} gave {{recipientName}} a drink'), lobby(), games)
 
     expect(result.text).toBe('<strong>(name)</strong> gave <strong>(recipient)</strong> a drink')
