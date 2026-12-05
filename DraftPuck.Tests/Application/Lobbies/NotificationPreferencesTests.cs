@@ -231,6 +231,65 @@ public class NotificationPreferencesTests(DatabaseFixture fixture)
             PushArgs.Devices(TokenOf(scorer)), Arg.Any<Dictionary<string, string>?>(), Arg.Any<CancellationToken>());
     }
 
+    private async Task<LobbyMemberEntity> AddBotAsync(string code)
+    {
+        await using var db = fixture.CreateContext();
+        var bot = new Seed(db).Bot(await db.Lobbies.SingleAsync(l => l.JoinCode == code));
+        await db.SaveChangesAsync();
+        return bot;
+    }
+
+    /// <summary>What happens when a bot's pick scores: it earns a drink, then hands it straight to someone.</summary>
+    private async Task BotEarnsAndHandsOutADrinkAsync(string code, Guid botId, Guid recipientUserId, string? message = null)
+    {
+        await using var db = fixture.CreateContext();
+        var lobby = await db.Lobbies.Include(l => l.LobbyMembers).SingleAsync(l => l.JoinCode == code);
+        var (bot, recipient) = (lobby.LobbyMembers.Single(m => m.Id == botId), lobby.LobbyMembers.Single(m => m.UserId == recipientUserId));
+        await new DrinkAwardedPushNotificationHandler(_push, db).Handle(new DrinkAwardedNotification(new(lobby, bot, new DrinkEntity())), default);
+        await new DrinkAssignedPushNotificationHandler(_push, db).Handle(new DrinkAssignedNotification(new(lobby, bot, recipient, new DrinkEntity { Message = message })), default);
+    }
+
+    [Fact]
+    public async Task ABotsDrinkIsOnePushToEveryoneWhoWouldHaveHeardAboutIt()
+    {
+        // Earning and handing out used to be two pushes, seconds apart.
+        var recipient = await UserWithDefaultsAsync(received: Relevant, awarded: None, chat: None, picking: None);
+        var everything = await UserWithDefaultsAsync(received: All, awarded: All, chat: None, picking: None);
+        var awardsOnly = await UserWithDefaultsAsync(received: None, awarded: All, chat: None, picking: None);
+        var quiet = await UserWithDefaultsAsync(received: None, awarded: None, chat: None, picking: None);
+        var lobby = await CreateLobbyAsync(recipient.Id);
+        foreach (var user in new[] { everything, awardsOnly, quiet })
+            await JoinAsync(lobby.JoinCode, user.Id);
+        var bot = await AddBotAsync(lobby.JoinCode);
+
+        await BotEarnsAndHandsOutADrinkAsync(lobby.JoinCode, bot.Id, recipient.Id);
+
+        await _push.Received(1).SendLobbyEventNotification(lobby.JoinCode, "🍺 DRINK 🍺", $"{bot.Name}'s player scored - they gave you a drink!",
+            PushArgs.Devices(TokenOf(recipient)), Arg.Any<Dictionary<string, string>?>(), Arg.Any<CancellationToken>());
+        foreach (var watcher in new[] { everything, awardsOnly })
+        {
+            await _push.Received(1).SendLobbyEventNotification(lobby.JoinCode, "Drink Awarded",
+                Arg.Is<string>(t => t.StartsWith($"{bot.Name}'s player scored and they gave ")),
+                PushArgs.Devices(TokenOf(watcher)), Arg.Any<Dictionary<string, string>?>(), Arg.Any<CancellationToken>());
+        }
+        await _push.DidNotReceive().SendLobbyEventNotification(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            PushArgs.Devices(TokenOf(quiet)), Arg.Any<Dictionary<string, string>?>(), Arg.Any<CancellationToken>());
+        Assert.Equal(3, _push.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IPushNotificationService.SendLobbyEventNotification)));
+    }
+
+    [Fact]
+    public async Task ABotsTrashTalkComesWithItsDrink()
+    {
+        var recipient = await UserWithDefaultsAsync(received: Relevant, awarded: None, chat: None, picking: None);
+        var lobby = await CreateLobbyAsync(recipient.Id);
+        var bot = await AddBotAsync(lobby.JoinCode);
+
+        await BotEarnsAndHandsOutADrinkAsync(lobby.JoinCode, bot.Id, recipient.Id, "BEEP BOOP.");
+
+        await _push.Received(1).SendLobbyEventNotification(lobby.JoinCode, "🍺 DRINK 🍺", $"{bot.Name}'s player scored - they gave you a drink! “BEEP BOOP.”",
+            PushArgs.Devices(TokenOf(recipient)), Arg.Any<Dictionary<string, string>?>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task YourPlayerScoringIsSilentWhenDrinkAwardedIsOff()
     {

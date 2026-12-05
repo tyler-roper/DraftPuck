@@ -9,6 +9,9 @@ public class DrinkAwardedPushNotificationHandler(IPushNotificationService fireba
     {
         var (lobby, sender) = (notification.Data.Lobby, notification.Data.Member);
 
+        // A bot hands its drink out the moment it earns it: that one push tells both (DrinkAssignedPushNotificationHandler).
+        if (sender.IsBot) return;
+
         // Each member's settings for this lobby decide whether they hear about it.
         var members = lobby.LobbyMembers
             .Where(lm => !lm.IsBot && !lm.IsRemoved)
