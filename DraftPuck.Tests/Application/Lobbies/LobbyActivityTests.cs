@@ -271,6 +271,25 @@ public class LobbyActivityTests(DatabaseFixture fixture)
         Assert.Equal(asMember.Members.Count, asOutsider.Members.Count); // the join form still sees who's in the lobby
     }
 
+    [Fact]
+    public async Task TheLobbyStillNamesMembersWhoAreNoLongerInIt()
+    {
+        var s = await SetupAsync();
+        await using (var db = fixture.CreateContext())
+        {
+            var other = await db.LobbyMembers.SingleAsync(m => m.Id == s.Other.Id);
+            other.IsRemoved = true;
+            await db.SaveChangesAsync();
+        }
+
+        await using var view = fixture.CreateContext();
+        var lobby = await new GetLobbyByCodeQueryHandler(view, TestServices.Mapper()).Handle(new GetLobbyByCodeQuery { Code = s.Code, UserId = s.Member.UserId }, default);
+
+        Assert.DoesNotContain(lobby.Members, m => m.Id == s.Other.Id);
+        var former = Assert.Single(lobby.FormerMembers);
+        Assert.Equal((s.Other.Id, s.Other.Name), (former.Id, former.Name));
+    }
+
     // --- Stale lobbies ---
 
     [Fact]

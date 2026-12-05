@@ -8,3 +8,9 @@ export function memberNameScale(name: string): number {
   if (length <= 22) return 0.85
   return 0.72
 }
+
+/** A member's name, including someone who has since left the lobby (the feed still mentions them). */
+export function memberName(lobby: Pick<Lobby, 'members' | 'formerMembers'>, memberId: string | undefined): string | undefined {
+  if (!memberId) return undefined
+  return (lobby.members.find((m) => m.id === memberId) ?? lobby.formerMembers?.find((m) => m.id === memberId))?.name
+}

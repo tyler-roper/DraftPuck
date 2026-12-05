@@ -33,6 +33,7 @@ import VChat from '@/components/VChat.vue'
 import VEventBanner from '@/components/VEventBanner.vue'
 import VDrinkPour from '@/components/VDrinkPour.vue'
 import VGiveDrinkBar from '@/components/VGiveDrinkBar.vue'
+import { memberName } from '@/helpers/memberNameHelpers'
 
 const DRINK_ANIMATION_DURATION_MS = 5000
 const BANNER_DURATION_MS = 4500
@@ -131,7 +132,7 @@ function toastLobbyEvent(lobbyEvent: LobbyEvent) {
 }
 
 function senderName(lobbyEvent: LobbyEvent) {
-  return lobby.value?.members.find((m) => m.id === lobbyEvent.lobbyMemberId)?.name
+  return lobby.value ? memberName(lobby.value, lobbyEvent.lobbyMemberId) : undefined
 }
 
 function handleCommand(command: string, ...args: string[]) {
