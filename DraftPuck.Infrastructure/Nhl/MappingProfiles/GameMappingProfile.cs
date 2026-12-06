@@ -25,6 +25,7 @@ public class GameMappingProfile : Profile
                 dest.HomeTeam.Situations = NhlMappingHelpers.MapSituations(src.Situation, true);
                 dest.AwayTeam.Strength = NhlMappingHelpers.MapStrength(src.Situation, false);
                 dest.AwayTeam.Situations = NhlMappingHelpers.MapSituations(src.Situation, false);
+                NhlMappingHelpers.FillRunningScores(dest.Plays);
             });
     }
 }

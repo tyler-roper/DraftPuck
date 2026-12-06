@@ -76,4 +76,44 @@ public class NhlMappingProfileTests
 
         Assert.Equal(0, summary.Period);
     }
+
+    [Fact]
+    public void AGamesPlaysCarryTheScoreAtTheTime()
+    {
+        // The NHL's period starts and ends have no score of their own; the feed showed "End of 3rd · 0–0" in a 3–3 game.
+        NhlPlay Play(int id, string type, NhlPlayDetails? details = null) => new()
+        {
+            EventId = id,
+            TypeDescKey = type,
+            TimeInPeriod = "20:00",
+            TimeRemaining = "00:00",
+            PeriodDescriptor = new NhlPeriodDescriptor { Number = 3, PeriodType = "REG" },
+            Details = details!
+        };
+        var team = (int id) => new NhlTeamSummary { Id = id, Abbrev = "T", CommonName = new() { Default = "T" }, PlaceName = new() { Default = "T" }, Logo = "", DarkLogo = "" };
+        var game = new NhlFullGame
+        {
+            Id = 1,
+            GameState = "LIVE",
+            Venue = new() { Default = "Rink" },
+            TvBroadcasts = [],
+            HomeTeam = team(1),
+            AwayTeam = team(2),
+            Clock = new NhlClock { TimeRemaining = "00:00", InIntermission = true },
+            PeriodDescriptor = new NhlPeriodDescriptor { Number = 4, PeriodType = "OT" },
+            RosterSpots = [],
+            Summary = new NhlGameSummary { Linescore = new NhlLinescore() },
+            Plays =
+            [
+                Play(1, "goal", new NhlPlayDetails { EventOwnerTeamId = 1, HomeScore = 3, AwayScore = 2 }),
+                Play(2, "goal", new NhlPlayDetails { EventOwnerTeamId = 2, HomeScore = 3, AwayScore = 3 }),
+                Play(3, "period-end"),
+                Play(4, "period-start")
+            ]
+        };
+
+        var mapped = _mapper.Map<GameDto>(game);
+
+        Assert.All(mapped.Plays.Skip(2), p => Assert.Equal((3, 3), (p.HomeScore, p.AwayScore)));
+    }
 }

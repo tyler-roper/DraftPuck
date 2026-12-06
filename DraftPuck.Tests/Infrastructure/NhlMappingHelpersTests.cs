@@ -46,4 +46,42 @@ public class NhlMappingHelpersTests
     {
         Assert.Equal(expected, NhlMappingHelpers.MapPlayType(nhlType));
     }
+
+    private static PlayDto Play(PlayType type, int home = 0, int away = 0, PeriodType periodType = PeriodType.Regulation)
+        => new() { Type = type, HomeScore = home, AwayScore = away, PeriodType = periodType };
+
+    [Fact]
+    public void EveryPlayCarriesTheScoreAsOfTheLastGoal()
+    {
+        // The NHL sends a score only with goals; a period's end came through as 0–0 in a 3–3 game.
+        List<PlayDto> plays =
+        [
+            Play(PlayType.PeriodStart),
+            Play(PlayType.Goal, home: 1, away: 0),
+            Play(PlayType.Penalty),
+            Play(PlayType.Goal, home: 1, away: 1),
+            Play(PlayType.PeriodEnd),
+            Play(PlayType.PeriodStart)
+        ];
+
+        NhlMappingHelpers.FillRunningScores(plays);
+
+        Assert.Equal([(0, 0), (1, 0), (1, 0), (1, 1), (1, 1), (1, 1)], plays.Select(p => (p.HomeScore, p.AwayScore)));
+    }
+
+    [Fact]
+    public void ShootoutGoalsDontChangeTheRunningScore()
+    {
+        List<PlayDto> plays =
+        [
+            Play(PlayType.Goal, home: 3, away: 3),
+            Play(PlayType.PeriodEnd),
+            Play(PlayType.Goal, periodType: PeriodType.Shootout),
+            Play(PlayType.PeriodEnd, periodType: PeriodType.Shootout)
+        ];
+
+        NhlMappingHelpers.FillRunningScores(plays);
+
+        Assert.Equal((3, 3), (plays[3].HomeScore, plays[3].AwayScore));
+    }
 }

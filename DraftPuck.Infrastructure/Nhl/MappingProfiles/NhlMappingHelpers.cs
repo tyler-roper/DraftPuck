@@ -112,6 +112,23 @@ public static class NhlMappingHelpers
             .ToList();
     }
 
+    /// <summary>
+    /// The NHL sends a score only with goals, so every other play (a period's start or end, a penalty) maps as 0–0.
+    /// Gives each of those the score as of the last goal before it. Shootout goals don't change it.
+    /// </summary>
+    /// <param name="plays">The game's plays, in order.</param>
+    public static void FillRunningScores(IEnumerable<PlayDto> plays)
+    {
+        var (home, away) = (0, 0);
+        foreach (var play in plays)
+        {
+            if (play.Type == PlayType.Goal && play.PeriodType != PeriodType.Shootout)
+                (home, away) = (play.HomeScore, play.AwayScore);
+            else if (play.Type != PlayType.Goal)
+                (play.HomeScore, play.AwayScore) = (home, away);
+        }
+    }
+
     public static string KebabToCamelCase(string kebabString)
     {
         if (string.IsNullOrEmpty(kebabString))
