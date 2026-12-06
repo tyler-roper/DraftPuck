@@ -37,10 +37,10 @@ export function nextPicksCountdown(lobby: Lobby, games: Game[], now: Date): stri
   return next && formatCountdown(next.pickingOpensUtc, now)
 }
 
-/** A team's skaters to pick from (no goalies), the member's own picks first. */
+/** A team's players to pick from (the server marks goalies as not pickable), the member's own picks first. */
 export function skatersForPicking(team: GameTeam, member: LobbyMember): Player[] {
   const picked = new Set(member.picks.map((p) => p.playerId))
-  return team.roster.filter((p) => p.position.toLowerCase() !== 'g').sort((a, b) => Number(picked.has(b.id)) - Number(picked.has(a.id)))
+  return team.roster.filter((p) => p.isPickable).sort((a, b) => Number(picked.has(b.id)) - Number(picked.has(a.id)))
 }
 
 /** The team to show first when a game is opened: away, unless its picks are used up (or the rosters haven't loaded). */

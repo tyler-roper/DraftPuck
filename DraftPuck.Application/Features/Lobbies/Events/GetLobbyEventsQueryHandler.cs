@@ -16,7 +16,7 @@ public class GetLobbyEventsQueryHandler(IDbContext dbContext, IMapper mapper) : 
 
         var lobby = await dbContext.Lobbies.FindAsync([request.LobbyId], cancellationToken: ct) ?? throw new NotFoundException("Lobby not found.");
         var lobbyEvents = await dbContext.LobbyEvents
-            .Where(e => e.LobbyId == request.LobbyId || e.LobbyId == null && e.Created >= lobby.Created && e.Created <= lobby.Created.AddHours(12))
+            .Where(LobbyFeedEvents.Of(lobby))
             .OrderBy(e => e.TimeUtc)
             .AsNoTracking()
             .ToListAsync(ct);

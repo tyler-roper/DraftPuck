@@ -83,8 +83,9 @@ public class BotPicksReadyNotificationHandler(IDbContext dbContext, IMediator me
     /// <summary>Adds one pick for the bot from the team's available players; false if none are left.</summary>
     private bool MakeBotPick(LobbyMemberEntity bot, GameDto game, GameTeamDto team, HashSet<int> alreadyPicked)
     {
-        var players = team.Roster;
-        var availablePlayers = team.Roster.Where(player => !alreadyPicked.Contains(player.Id)).OrderByDescending(player => player.Goals).ToList();
+        // Bots pick from the same players members can (no goalies, who'd sit at the bottom of a list sorted by goals).
+        var players = team.Roster.Where(player => player.IsPickable).ToList();
+        var availablePlayers = players.Where(player => !alreadyPicked.Contains(player.Id)).OrderByDescending(player => player.Goals).ToList();
         if (availablePlayers.Count == 0) return false;
 
         // Bots created before pick styles were required may have none; fall back to the default strategy.

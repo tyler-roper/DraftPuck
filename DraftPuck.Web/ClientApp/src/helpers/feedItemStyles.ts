@@ -1,5 +1,6 @@
 import LobbyEventType from '@/enums/lobbyEventType'
 import { bannerStyle, isCallout } from '@/helpers/calloutHelpers'
+import type FeedItem from '@/models/feedItem'
 
 /** How a lobby event looks in the feed: drinks amber, picks blue, comings and goings grey, corrections red, callouts their own colour. */
 export type LobbyEventTone = 'drink' | 'pick' | 'social' | 'correction' | 'callout'
@@ -48,4 +49,23 @@ export function lobbyEventStyle(type: LobbyEventType): LobbyEventStyle {
 /** Whose avatar a drink event shows: the member who earned it, or the one drinking it. */
 export function drinkAvatarMemberId(event: LobbyEvent, avatar: 'earner' | 'recipient'): string | undefined {
   return (avatar === 'earner' ? event.lobbyMemberId : event.lobbyMember2Id) ?? undefined
+}
+
+const TONE_COLORS: Record<Exclude<LobbyEventTone, 'callout'>, string> = {
+  drink: '#ffb100',
+  pick: '#60a5fa',
+  social: '#a8a29e',
+  correction: '#f87171'
+}
+
+/**
+ * An item's colour where it's shown small (quoted in chat): a goal or penalty's team, a lobby event's tone, and grey for
+ * what's about both teams (periods, finals).
+ */
+export function feedAccentColor(item: Pick<FeedItem, 'teams' | 'lobbyEvent'>): string {
+  if (item.lobbyEvent) {
+    const style = lobbyEventStyle(item.lobbyEvent.lobbyEventType)
+    return style.tone === 'callout' ? (style.color ?? TONE_COLORS.social) : TONE_COLORS[style.tone]
+  }
+  return (item.teams.length === 1 && item.teams[0].color) || TONE_COLORS.social
 }

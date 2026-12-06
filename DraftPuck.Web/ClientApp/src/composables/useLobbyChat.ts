@@ -12,15 +12,17 @@ export function useLobbyChat(isChatOpen: () => boolean) {
   const unreadCount = ref(0)
   const unreadMentionCount = ref(0)
 
-  /** Handles a message pushed by the server. Your own messages are already shown when you send them. */
+  /**
+   * Handles a message pushed by the server. It can be your own: one this device sent is already shown (the store knows
+   * it by ID), and one you sent from another device (your phone, say) is added here. Neither counts as unread.
+   */
   function onMessage(message: Message) {
     const me = store.currentMember
-    if (message.lobbyMemberId === me?.id) return
 
     parseAllDates(message)
     store.addMessageToStore(message)
 
-    if (isChatOpen()) return
+    if (isChatOpen() || message.lobbyMemberId === me?.id) return
     unreadCount.value++
     if (me && mentionsMember(message.message, me.name)) unreadMentionCount.value++
   }

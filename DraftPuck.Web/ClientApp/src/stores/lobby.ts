@@ -65,7 +65,10 @@ export const useLobbyStore = defineStore('lobby', () => {
     lobby.value.members = lobby.value.members.filter((m) => m.id != lobbyMemberId)
   }
 
-  /** Adds a message, unless a lobby refetch already brought it in. Your own unsent messages have no ID yet. */
+  /**
+   * Adds a message, unless it's already here: a lobby refetch brought it in, or this device sent it (a message gets its
+   * ID from the device that sends it, so its push comes back with the same one).
+   */
   function addMessageToStore(message: Message) {
     const member = lobby.value?.members.find((m) => m.id === message.lobbyMemberId)
     if (!member || (message.id && member.messages.some((m) => m.id === message.id))) return
@@ -168,13 +171,16 @@ export const useLobbyStore = defineStore('lobby', () => {
     await getLobby(joinCode)
   }
 
-  /** Shows the message immediately, and takes it back (and rethrows) if the server doesn't accept it. */
-  async function sendMessage(messageText: string) {
+  /**
+   * Shows the message immediately, and takes it back (and rethrows) if the server doesn't accept it.
+   * @param quote A feed item to quote above it.
+   */
+  async function sendMessage(messageText: string, quote?: QuotedFeedItem) {
     if (!lobby.value) return
 
     const member = lobby.value.members.find((m) => m.userId === currentUserId.value)
     if (!member) return
-    const message = { lobbyMemberId: member.id, message: messageText, sent: new Date() } as Message
+    const message: Message = { id: crypto.randomUUID(), lobbyMemberId: member.id, message: messageText, sent: new Date(), quote }
 
     addMessageToStore(message)
     try {
@@ -193,9 +199,7 @@ export const useLobbyStore = defineStore('lobby', () => {
 
   /** Every member's messages plus local system messages (e.g. command output), oldest first. */
   const chatMessages = computed(() => {
-    const memberMessages = (lobby.value?.members ?? []).flatMap(
-      (member) => member.messages?.map((msg) => new MessageViewModel(member, msg.message, msg.sent, msg.id)) ?? []
-    )
+    const memberMessages = (lobby.value?.members ?? []).flatMap((member) => member.messages?.map((msg) => new MessageViewModel(member, msg)) ?? [])
     return [...memberMessages, ...systemMessages.value].sort((a, b) => compareAsc(a.sent, b.sent))
   })
   //#endregion

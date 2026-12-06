@@ -169,7 +169,9 @@ public class LobbiesController(IMediator mediator) : BaseController()
     {
         var command = new SendLobbyMessageCommand()
         {
+            Id = request.Id,
             Message = request.Message,
+            Quote = request.Quote,
             Code = code,
             UserId = CurrentUserId
         };

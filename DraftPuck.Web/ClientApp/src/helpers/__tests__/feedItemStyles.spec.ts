@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import LobbyEventType from '@/enums/lobbyEventType'
-import { drinkAvatarMemberId, lobbyEventStyle } from '@/helpers/feedItemStyles'
+import { drinkAvatarMemberId, feedAccentColor, lobbyEventStyle } from '@/helpers/feedItemStyles'
 
 describe('lobbyEventStyle', () => {
   it('colours lobby events by kind', () => {
@@ -23,5 +23,22 @@ describe('lobbyEventStyle', () => {
 
   it("draws event types it doesn't know as plain events", () => {
     expect(lobbyEventStyle(999 as LobbyEventType)).toEqual({ tone: 'social', icon: 'info' })
+  })
+})
+
+describe('feedAccentColor', () => {
+  const event = (lobbyEventType: LobbyEventType) => ({ teams: [], lobbyEvent: { lobbyEventType } as LobbyEvent })
+  const edm = { abbreviation: 'EDM', logo: 'EDM.png', color: '#041E42' }
+  const cgy = { abbreviation: 'CGY', logo: 'CGY.png', color: '#C8102E' }
+
+  it("colours a goal or penalty by its team, and what's about both teams grey", () => {
+    expect(feedAccentColor({ teams: [edm], lobbyEvent: undefined })).toBe('#041E42')
+    expect(feedAccentColor({ teams: [cgy, edm], lobbyEvent: undefined })).toBe('#a8a29e')
+  })
+
+  it('colours a lobby event by its tone, and a callout by its own colour', () => {
+    expect(feedAccentColor(event(LobbyEventType.DrinkAwarded))).toBe('#ffb100')
+    expect(feedAccentColor(event(LobbyEventType.GoalRemoved))).toBe('#f87171')
+    expect(feedAccentColor(event(LobbyEventType.OnFire))).toBe('#ff6a00')
   })
 })

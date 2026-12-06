@@ -551,6 +551,15 @@ namespace DraftPuck.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("QuotedGameId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("QuotedLobbyEventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("QuotedPlayId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("Sent")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")

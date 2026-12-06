@@ -90,6 +90,16 @@ export default class FeedItem {
     return this.subType === PlayType.Goal && this.type === FeedItemType.GameEvent
   }
 
+  /** The key of a game's play in the feed. */
+  static playKey(gameId: number, playId: number) {
+    return `play-${gameId}-${playId}`
+  }
+
+  /** The key of a lobby event in the feed. */
+  static eventKey(lobbyEventId: string) {
+    return `event-${lobbyEventId}`
+  }
+
   static camelCaseToTitleCase(camelCaseString: string) {
     let result = camelCaseString.replace(/([A-Z])/g, ' $1')
     result = result.trim().toLowerCase()
@@ -111,7 +121,14 @@ export default class FeedItem {
     const when = `${getOrdinal(play.period, play.periodType)} ${play.timeInPeriod}`
     // "EDM 1–0 CGY", away team first, as in "EDM @ CGY".
     const gameScore = `${away.abbreviation} ${play.awayScore}–${play.homeScore} ${home.abbreviation}`
-    const base = { key: `play-${gameId}-${play.id}`, gameId, type: FeedItemType.GameEvent, subType: play.type, time: play.dateTime, playId: play.id }
+    const base = {
+      key: this.playKey(gameId, play.id),
+      gameId,
+      type: FeedItemType.GameEvent,
+      subType: play.type,
+      time: play.dateTime,
+      playId: play.id
+    }
 
     switch (play.type) {
       case PlayType.Goal: {
@@ -178,7 +195,7 @@ export default class FeedItem {
 
   static fromLobbyEvent(lobbyEvent: LobbyEvent) {
     return new this({
-      key: `event-${lobbyEvent.id}`,
+      key: this.eventKey(lobbyEvent.id),
       gameId: lobbyEvent.gameId ?? undefined,
       type: FeedItemType.LobbyEvent,
       subType: lobbyEvent.lobbyEventType,

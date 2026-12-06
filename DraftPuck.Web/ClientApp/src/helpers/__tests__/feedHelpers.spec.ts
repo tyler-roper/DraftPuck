@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFeedItems, chainKeys, goalDrinks, goalKeyFor } from '@/helpers/feedHelpers'
+import { buildFeedItems, chainKeys, goalDrinks, goalKeyFor, quoteOf, quotedFeedKey } from '@/helpers/feedHelpers'
 import FeedItemType from '@/enums/feedItemType'
 import PlayType from '@/enums/playType'
 import PeriodType from '@/enums/periodType'
@@ -203,5 +203,26 @@ describe('links between a goal and its drinks', () => {
       { earner: 'tyler', recipient: 'Casey' },
       { earner: 'Jordan', recipient: undefined }
     ])
+  })
+})
+
+describe('quoting a feed item in chat', () => {
+  const items = buildFeedItems([game(10, [play(7, PlayType.Goal, at(1))])], [lobbyEvent('e1', at(2))], lobbyCreated, false)
+  const [goal, event] = items
+
+  it('quotes a play by its game and play, and a lobby event by its ID', () => {
+    expect(quoteOf(goal)).toEqual({ gameId: 10, playId: 7 })
+    expect(quoteOf(event)).toEqual({ lobbyEventId: 'e1' })
+  })
+
+  // A message carries only the reference; each device finds the item in its own feed.
+  it('finds a quoted item again by its feed key', () => {
+    expect(quotedFeedKey(quoteOf(goal)!)).toBe(goal.key)
+    expect(quotedFeedKey(quoteOf(event)!)).toBe(event.key)
+  })
+
+  it('has no key for a quote that names nothing', () => {
+    expect(quotedFeedKey({})).toBeUndefined()
+    expect(quotedFeedKey({ gameId: 10 })).toBeUndefined()
   })
 })

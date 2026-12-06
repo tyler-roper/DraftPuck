@@ -13,4 +13,10 @@ public class PlayerDto
     public int Assists { get; set; }
     public int Points { get; set; }
     public string Headshot { get; set; } = null!;
+
+    /// <summary>
+    /// Whether members and bots can pick this player: skaters only, never goalies. Sent to the client as a fact, so the
+    /// pick list and the server agree.
+    /// </summary>
+    public bool IsPickable => !string.Equals(Position, "G", StringComparison.OrdinalIgnoreCase);
 }
