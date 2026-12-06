@@ -430,22 +430,28 @@ const itemStyle = computed(() => ({
     0 0 12px rgba(255, 177, 0, 0.45);
 }
 
+// The emoji sits on a dark disc so it stands out (a red siren on red, or a beer on amber, disappears); the colour is a
+// ring around it: amber for a drink handed out, red for one earned. The outer ring cuts it out of the avatar.
 .badge-corner {
+  --ring: #{map-get($custom-colors, 'primary')};
   position: absolute;
-  right: -5px;
-  bottom: -4px;
-  width: 20px;
-  height: 20px;
+  right: -6px;
+  bottom: -5px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 11px;
-  background: map-get($custom-colors, 'primary');
-  box-shadow: 0 0 0 2px map-get($custom-colors, 'stone-850');
+  font-size: 12px;
+  line-height: 1;
+  background: map-get($custom-colors, 'stone-900');
+  box-shadow:
+    inset 0 0 0 2px var(--ring),
+    0 0 0 2px map-get($custom-colors, 'stone-850');
 }
 
 .person.earner .badge-corner {
-  background: #dc2626;
+  --ring: #dc2626;
 }
 
 .tone-drink.feed-item:has(.recipient) {
