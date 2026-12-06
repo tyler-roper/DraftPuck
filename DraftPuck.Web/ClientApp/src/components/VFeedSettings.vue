@@ -1,80 +1,103 @@
 <script setup lang="ts">
-import VSwitch from '@/components/VSwitch.vue'
-import { FEED_FILTER_GROUPS, isGroupShown, setGroupShown, type FeedFilters } from '@/helpers/feedFilters'
+import { computed } from 'vue'
+import VChoiceList from '@/components/VChoiceList.vue'
+import { FEED_SETTINGS, defaultFeedFilters, isDefaultFeed, type FeedChoice, type FeedFilters } from '@/helpers/feedFilters'
 
+/** What the feed shows, one row per kind of item, saved on this device. */
+const props = defineProps<{
+  /** How many of tonight's items the feed shows with these settings, and how many there are. */
+  shownCount: number
+  totalCount: number
+}>()
 const filters = defineModel<FeedFilters>({ required: true })
+
+const GAME_KEYS = ['games', 'goals', 'penalties', 'periods', 'finals', 'challenges']
+const gameSettings = FEED_SETTINGS.filter((s) => GAME_KEYS.includes(s.key))
+const lobbySettings = FEED_SETTINGS.filter((s) => !GAME_KEYS.includes(s.key))
+
+const hiddenCount = computed(() => props.totalCount - props.shownCount)
+const isEverything = computed(() => isDefaultFeed(filters.value))
+
+function update(value: Record<string, FeedChoice>) {
+  filters.value = value as FeedFilters
+}
 </script>
 
 <template>
   <div class="feed-settings">
-    <div class="settings-intro">Choose what shows in the feed.</div>
-    <div v-for="group in FEED_FILTER_GROUPS" :key="group.title" class="fs-6">
-      <div class="fw-bold group-title">
-        <span>{{ group.title }}</span>
-        <a
-          role="button"
-          class="text-decoration-none text-primary fs-8 ms-3"
-          @click="filters = setGroupShown(filters, group, !isGroupShown(filters, group))"
-          >{{ isGroupShown(filters, group) ? 'Hide All' : 'Show All' }}</a
-        >
-      </div>
-      <div class="group">
-        <VSwitch
-          v-for="filter in group.filters"
-          :key="filter.key"
-          :id="filter.key"
-          :model-value="filters[filter.key]"
-          @update:model-value="(on: boolean) => (filters = { ...filters, [filter.key]: on })"
-          >{{ filter.label }}</VSwitch
-        >
-      </div>
+    <div class="status" :class="{ trimmed: hiddenCount > 0 }">
+      <span v-if="hiddenCount > 0">
+        Showing <strong>{{ shownCount }}</strong> of {{ totalCount }} items · {{ hiddenCount }} hidden
+      </span>
+      <span v-else>Showing everything: {{ totalCount }} {{ totalCount === 1 ? 'item' : 'items' }} so far.</span>
+      <button v-if="!isEverything" type="button" class="reset" @click="filters = defaultFeedFilters()">Show everything</button>
     </div>
+
+    <h3 class="group-title">On the ice</h3>
+    <VChoiceList :settings="gameSettings" :model-value="filters" id-prefix="feed-games" @update:model-value="update" />
+
+    <h3 class="group-title">In the lobby</h3>
+    <VChoiceList :settings="lobbySettings" :model-value="filters" id-prefix="feed-lobby" @update:model-value="update" />
+
+    <p class="note">Goal changes, drinks taken back and announcements always show. Saved on this device.</p>
   </div>
 </template>
 
-<style scoped>
-/* Dark, each group of switches a card. */
+<style scoped lang="scss">
+@import '@/assets/scss/custom-colors.scss';
+
 .feed-settings {
-  padding: 12px 10px 20px;
-  color: #e7e5e4;
+  padding: 12px 10px 24px;
+  color: map-get($custom-colors, 'stone-200');
   background: #13100e;
 }
 
-.settings-intro {
-  margin: 2px 4px 12px;
+// What the settings do right now, and the way back to the whole feed.
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
   font-size: 13px;
-  color: #a8a29e;
+  color: map-get($custom-colors, 'stone-400');
+  background: map-get($custom-colors, 'stone-900');
+}
+
+.status.trimmed {
+  color: #fde68a;
+  background: color-mix(in srgb, map-get($custom-colors, 'primary') 12%, map-get($custom-colors, 'stone-900'));
+}
+
+.status strong {
+  color: white;
+}
+
+.reset {
+  flex: none;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: map-get($custom-colors, 'stone-1000');
+  background: map-get($custom-colors, 'primary');
 }
 
 .group-title {
-  display: flex;
-  align-items: baseline;
-  margin: 4px 4px 8px;
+  margin: 16px 4px 8px;
   font-size: 11px;
+  font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #a8a29e;
+  color: map-get($custom-colors, 'stone-400');
 }
 
-.group {
-  margin-bottom: 16px;
-  padding: 6px 14px;
-  border-radius: 12px;
-  background: #1e1b19;
-}
-
-.group :deep(.form-check) {
-  margin: 0 !important;
-  padding-top: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #2b2623;
-}
-
-.group :deep(.form-check:last-child) {
-  border-bottom: 0;
-}
-
-.group :deep(.form-check-label) {
-  color: #f5f5f4;
+.note {
+  margin: 14px 4px 0;
+  font-size: 12px;
+  color: map-get($custom-colors, 'stone-500');
 }
 </style>
