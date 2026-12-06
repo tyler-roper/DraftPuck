@@ -5,6 +5,7 @@ import { useUserStore } from '@/stores/user'
 import { useLobbyEvents, type LobbyEventReactions } from '@/composables/useLobbyEvents'
 import { useLobbyChat } from '@/composables/useLobbyChat'
 import LobbyEventType from '@/enums/lobbyEventType'
+import LobbyService from '@/services/LobbyService'
 
 function setup() {
   setActivePinia(createPinia())
@@ -154,13 +155,26 @@ describe('useLobbyChat', () => {
     expect(chat.unreadMentionCount.value).toBe(1)
   })
 
-  it('ignores your own messages, which are already shown when sent', () => {
+  it('shows a message you sent from another device (your phone, say), without counting it as unread', () => {
+    // It used to be dropped as "already shown", which is only true on the device that sent it.
     const store = setup()
     const chat = useLobbyChat(() => false)
 
-    chat.onMessage(message('me', 'mine'))
+    chat.onMessage({ ...message('me', 'from my phone'), id: 'm1' })
 
-    expect(store.chatMessages).toEqual([])
+    expect(store.chatMessages.map((m) => m.message)).toEqual(['from my phone'])
+    expect(chat.unreadCount.value).toBe(0)
+  })
+
+  it("doesn't show a message twice on the device that sent it", async () => {
+    const store = setup()
+    const chat = useLobbyChat(() => false)
+    vi.spyOn(LobbyService, 'sendMessage').mockResolvedValueOnce(undefined)
+
+    await store.sendMessage('mine')
+    chat.onMessage({ ...vi.mocked(LobbyService.sendMessage).mock.lastCall![1] })
+
+    expect(store.chatMessages.map((m) => m.message)).toEqual(['mine'])
     expect(chat.unreadCount.value).toBe(0)
   })
 

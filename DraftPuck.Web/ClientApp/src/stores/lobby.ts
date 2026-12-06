@@ -65,7 +65,10 @@ export const useLobbyStore = defineStore('lobby', () => {
     lobby.value.members = lobby.value.members.filter((m) => m.id != lobbyMemberId)
   }
 
-  /** Adds a message, unless a lobby refetch already brought it in. Your own unsent messages have no ID yet. */
+  /**
+   * Adds a message, unless it's already here: a lobby refetch brought it in, or this device sent it (a message gets its
+   * ID from the device that sends it, so its push comes back with the same one).
+   */
   function addMessageToStore(message: Message) {
     const member = lobby.value?.members.find((m) => m.id === message.lobbyMemberId)
     if (!member || (message.id && member.messages.some((m) => m.id === message.id))) return
@@ -174,7 +177,7 @@ export const useLobbyStore = defineStore('lobby', () => {
 
     const member = lobby.value.members.find((m) => m.userId === currentUserId.value)
     if (!member) return
-    const message = { lobbyMemberId: member.id, message: messageText, sent: new Date() } as Message
+    const message: Message = { id: crypto.randomUUID(), lobbyMemberId: member.id, message: messageText, sent: new Date() }
 
     addMessageToStore(message)
     try {

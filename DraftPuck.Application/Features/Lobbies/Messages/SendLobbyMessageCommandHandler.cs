@@ -23,8 +23,17 @@ public class SendLobbyMessageCommandHandler(IDbContext dbContext, IMediator medi
         var sender = lobby.LobbyMembers.FirstOrDefault(lm => lm.UserId == request.UserId)
             ?? throw new NotFoundException("User not found in lobby.");
 
+        if (request.Id is { } id && id != Guid.Empty)
+        {
+            var existing = await dbContext.Messages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);
+            // The same message sent again (a retry after a dropped connection): it's already in the chat.
+            if (existing?.LobbyMemberId == sender.Id) return;
+            if (existing != null) throw new BadRequestException("That message ID is taken.");
+        }
+
         var message = new MessageEntity
         {
+            Id = request.Id is { } chosen && chosen != Guid.Empty ? chosen : default,
             LobbyMemberId = sender.Id,
             Message = text
         };
