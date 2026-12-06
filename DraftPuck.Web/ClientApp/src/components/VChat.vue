@@ -8,6 +8,9 @@ import type SystemMessageViewModel from '@/models/systemMessageViewModel'
 import VMentionSuggest from '@/components/VMentionSuggest.vue'
 import { escapeHtml } from '@/helpers/htmlHelpers'
 import { applyMention, findMentionQuery, matchMentions, mentionRegExp, type MentionQuery } from '@/helpers/chatHelpers'
+import { quoteOf, quotedFeedKey } from '@/helpers/feedHelpers'
+import type FeedItem from '@/models/feedItem'
+import VFeedQuote from '@/components/VFeedQuote.vue'
 
 //const
 const SECONDS_BETWEEN_MESSAGES = 3
@@ -16,14 +19,30 @@ const SECONDS_BETWEEN_MESSAGES = 3
 const props = withDefaults(
   defineProps<{
     messages: (MessageViewModel | SystemMessageViewModel)[]
+    /** The feed, by key: quotes in messages are drawn from it. */
+    feedItems?: Map<string, FeedItem>
   }>(),
   {
-    messages: () => []
+    messages: () => [],
+    feedItems: () => new Map()
   }
 )
 
+/** The feed item the message being written quotes. */
+const quote = defineModel<FeedItem>('quote')
+
 //emitters
-const emit = defineEmits(['command'])
+const emit = defineEmits<{
+  command: [command: string, ...args: string[]]
+  // Show this feed item (a quote was tapped).
+  showFeedItem: [key: string]
+}>()
+
+/** A message's quoted item, from the feed as it is now; undefined if it's gone from the feed. */
+function quotedItem(quoted: QuotedFeedItem) {
+  const key = quotedFeedKey(quoted)
+  return key ? props.feedItems.get(key) : undefined
+}
 
 //data
 const lobbyStore = useLobbyStore()
@@ -80,6 +99,11 @@ function onMentionKeydown(e: KeyboardEvent) {
     e.preventDefault()
     dismissedMentionAt.value = mention.value?.start
   }
+}
+
+/** Escape takes the quote off the message being written (once any mention suggestions are closed). */
+function onEscapeKeydown() {
+  if (!isMentionOpen.value) quote.value = undefined
 }
 
 //hooks/methods
@@ -160,18 +184,21 @@ async function sendMessage(e: Event, isSystem: boolean = false) {
   if (message.value.length > 400 && !isSystem) return (error.value = 'Message exceeds 400 characters.')
   if (!message.value.trim().length) return (error.value = 'Invalid message.')
 
+  const originalQuote = isCommand ? undefined : quote.value
   message.value = ''
+  if (originalQuote) quote.value = undefined
   await nextTick()
   resizeMessageInput()
 
   try {
     if (!isCommand) {
-      await storeSendMessage(originalMessage.trim())
+      await storeSendMessage(originalMessage.trim(), originalQuote ? quoteOf(originalQuote) : undefined)
       lastSentMessage.value = new Date()
     }
     error.value = ''
   } catch {
     message.value = originalMessage
+    quote.value ??= originalQuote
     await nextTick()
     resizeMessageInput()
   }
@@ -223,8 +250,15 @@ watch(
   }
 )
 
+/** Puts the cursor in the chat box (when quoting: the next thing is to say something about it). */
+async function focusInput() {
+  await nextTick()
+  messageInput.value?.focus()
+  scrollToBottom()
+}
+
 //expose
-defineExpose({ focus })
+defineExpose({ focus, focusInput })
 </script>
 
 <template>
@@ -243,7 +277,18 @@ defineExpose({ focus })
           <span class="time small">{{ formatAsTime(message.sent) }}</span>
           <span class="name fw-bold ms-2" v-if="!message.isSystem">{{ (message as MessageViewModel).lobbyMemberName }}:</span>
         </span>
-        <span v-if="!message.isSystem" class="text-break ms-2" v-html="highlightMentions(message.message)"></span>
+        <VFeedQuote
+          v-if="!message.isSystem && (message as MessageViewModel).quote"
+          class="message-quote"
+          :item="quotedItem((message as MessageViewModel).quote!)"
+          @open="emit('showFeedItem', quotedFeedKey((message as MessageViewModel).quote!)!)"
+        />
+        <span
+          v-if="!message.isSystem"
+          class="text-break"
+          :class="{ 'ms-2': !(message as MessageViewModel).quote }"
+          v-html="highlightMentions(message.message)"
+        ></span>
         <pre v-if="message.isSystem" class="text-break mb-0">{{ message.message }}</pre>
       </div>
     </div>
@@ -259,11 +304,12 @@ defineExpose({ focus })
         @pick="pickMention"
         @hover="(i) => (mentionIndex = i)"
       />
+      <VFeedQuote v-if="quote" class="composer-quote" :item="quote" removable @remove="quote = undefined" @open="emit('showFeedItem', quote.key)" />
       <textarea
         v-model="message"
         maxlength="500"
         ref="messageInput"
-        placeholder="Send a message"
+        :placeholder="quote ? 'Say something about it' : 'Send a message'"
         role="combobox"
         aria-autocomplete="list"
         :aria-expanded="isMentionOpen"
@@ -272,6 +318,7 @@ defineExpose({ focus })
         @keyup="(e) => ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) && updateMention()"
         @keydown="onMentionKeydown"
         @keydown.enter="onEnterKeydown"
+        @keydown.esc="onEscapeKeydown"
         @focusout="mention = undefined"
       ></textarea>
       <div class="d-flex align-items-center justify-content-end">
@@ -312,6 +359,15 @@ defineExpose({ focus })
 
 .message.is-current-member .name {
   color: #60a5fa;
+}
+
+// A quote sits on its own line between the name and the message.
+.message-quote {
+  margin: 3px 0 2px;
+}
+
+.composer-quote {
+  margin-bottom: 8px;
 }
 
 .chat-form {

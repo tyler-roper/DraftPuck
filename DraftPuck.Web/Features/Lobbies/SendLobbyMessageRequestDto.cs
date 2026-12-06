@@ -1,4 +1,6 @@
-﻿namespace DraftPuck.Web.Features.Lobbies;
+﻿using DraftPuck.Application.Features.Lobbies.Messages;
+
+namespace DraftPuck.Web.Features.Lobbies;
 
 public class SendLobbyMessageRequestDto
 {
@@ -6,4 +8,7 @@ public class SendLobbyMessageRequestDto
     public Guid? Id { get; set; }
 
     public string Message { get; set; } = null!;
+
+    /// <summary>A feed item to quote above the message (optional).</summary>
+    public QuotedFeedItemDto? Quote { get; set; }
 }
