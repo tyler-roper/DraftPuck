@@ -173,9 +173,9 @@ export const useLobbyStore = defineStore('lobby', () => {
 
   /**
    * Shows the message immediately, and takes it back (and rethrows) if the server doesn't accept it.
-   * @param quote A feed item to quote above it.
+   * @param quote A feed item or message to quote above it.
    */
-  async function sendMessage(messageText: string, quote?: QuotedFeedItem) {
+  async function sendMessage(messageText: string, quote?: MessageQuote) {
     if (!lobby.value) return
 
     const member = lobby.value.members.find((m) => m.userId === currentUserId.value)

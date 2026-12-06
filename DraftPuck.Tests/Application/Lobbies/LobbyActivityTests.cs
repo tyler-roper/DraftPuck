@@ -309,7 +309,7 @@ public class LobbyActivityTests(DatabaseFixture fixture)
         return new FeedSetup(s, own.Id, lobbyWide.Id, others.Id, goal.Id);
     }
 
-    private async Task SendQuoteAsync(Setup s, string message, QuotedFeedItemDto quote)
+    private async Task SendQuoteAsync(Setup s, string message, MessageQuoteDto quote)
     {
         await using var db = fixture.CreateContext();
         await new SendLobbyMessageCommandHandler(db, _mediator, _gameCache)
@@ -333,7 +333,7 @@ public class LobbyActivityTests(DatabaseFixture fixture)
         Assert.Equal((f.LobbyWideEventId, null, null), Parts(quotes["Everyone's event"]));
         Assert.Equal((null, f.Lobby.GameId, f.GoalId), Parts(quotes["Called it"]));
 
-        static (Guid?, int?, int?) Parts(QuotedFeedItemDto? q) => (q?.LobbyEventId, q?.GameId, q?.PlayId);
+        static (Guid?, int?, int?) Parts(MessageQuoteDto? q) => (q?.LobbyEventId, q?.GameId, q?.PlayId);
     }
 
     [Fact]
@@ -372,7 +372,7 @@ public class LobbyActivityTests(DatabaseFixture fixture)
     {
         var f = await SetupFeedAsync();
         var gameId = f.Lobby.GameId;
-        QuotedFeedItemDto[] refused =
+        MessageQuoteDto[] refused =
         [
             new() { LobbyEventId = f.OtherLobbysEventId },               // another lobby's event
             new() { LobbyEventId = Guid.NewGuid() },                     // no such event
@@ -380,6 +380,7 @@ public class LobbyActivityTests(DatabaseFixture fixture)
             new() { GameId = gameId, PlayId = 999 },                     // no such play
             new() { GameId = gameId },                                   // a game but no play
             new() { LobbyEventId = f.OwnEventId, GameId = gameId, PlayId = f.GoalId }, // two items at once
+            new() { LobbyEventId = f.OwnEventId, MessageId = Guid.NewGuid() },         // a feed item and a message
             new()                                                        // nothing
         ];
 
@@ -388,6 +389,65 @@ public class LobbyActivityTests(DatabaseFixture fixture)
 
         await using var db = fixture.CreateContext();
         Assert.False(await db.Messages.AnyAsync(m => m.LobbyMember.Lobby.JoinCode == f.Lobby.Code));
+    }
+
+    // --- Replying to a message ---
+
+    private async Task<Guid> SendAsync(Setup s, Guid userId, string text, MessageQuoteDto? quote = null)
+    {
+        var id = Guid.NewGuid();
+        await using var db = fixture.CreateContext();
+        await new SendLobbyMessageCommandHandler(db, _mediator, _gameCache)
+            .Handle(new SendLobbyMessageCommand { Id = id, Code = s.Code, UserId = userId, Message = text, Quote = quote }, default);
+        return id;
+    }
+
+    [Fact]
+    public async Task AReplyQuotesAMessageAndNamesWhoItRepliesTo()
+    {
+        var s = await SetupAsync();
+        var original = await SendAsync(s, s.Other.UserId, "Oilers in 5");
+
+        var reply = await SendAsync(s, s.Member.UserId, "Not a chance", new() { MessageId = original });
+
+        await using var db = fixture.CreateContext();
+        var lobby = await new GetLobbyByCodeQueryHandler(db, TestServices.Mapper())
+            .Handle(new GetLobbyByCodeQuery { Code = s.Code, UserId = s.Host.UserId }, default);
+        Assert.Equal(original, lobby.Members.SelectMany(m => m.Messages).Single(m => m.Id == reply).Quote?.MessageId);
+        // The member being replied to hears about it like a mention.
+        await _mediator.Received(1).Publish(
+            Arg.Is<MessageSentNotification>(n => n.Data.Message.Id == reply && n.Data.RepliedToMemberId == s.Other.Id),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task QuotingYourOwnMessageRepliesToNobody()
+    {
+        var s = await SetupAsync();
+        var original = await SendAsync(s, s.Member.UserId, "Oilers in 5");
+
+        var followUp = await SendAsync(s, s.Member.UserId, "Calling it now", new() { MessageId = original });
+
+        await _mediator.Received(1).Publish(
+            Arg.Is<MessageSentNotification>(n => n.Data.Message.Id == followUp && n.Data.RepliedToMemberId == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AReplyMustQuoteAMessageInTheLobbysChat()
+    {
+        var s = await SetupAsync();
+        var elsewhere = await SetupAsync();
+        var otherLobbysMessage = await SendAsync(elsewhere, elsewhere.Member.UserId, "Wrong room");
+        var deleted = await SendAsync(s, s.Other.UserId, "Never mind");
+        await using (var db = fixture.CreateContext())
+        {
+            (await db.Messages.SingleAsync(m => m.Id == deleted)).IsDeleted = true;
+            await db.SaveChangesAsync();
+        }
+
+        foreach (var messageId in new[] { otherLobbysMessage, deleted, Guid.NewGuid() })
+            await Assert.ThrowsAsync<BadRequestException>(() => SendAsync(s, s.Member.UserId, "Look", new() { MessageId = messageId }));
     }
 
     [Fact]
