@@ -76,6 +76,20 @@ public class MakePickCommandHandlerTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task RejectsGoalies()
+    {
+        var s = await SetupAsync(WindowOpen);
+        var game = TestGames.Create(s.GameId, DateTime.UtcNow.Add(WindowOpen));
+        var goalie = game.HomeTeam.Roster[^1];
+        goalie.Position = "G";
+        _gameCache.GetGameByIdAsync(s.GameId).Returns(game);
+
+        var error = await Assert.ThrowsAsync<BadRequestException>(() => PickAsync(s, s.Member, goalie.Id));
+        Assert.Equal("Goalies can't be picked.", error.Message);
+        Assert.Equal(0, await PickCountAsync(s.Member.Id));
+    }
+
+    [Fact]
     public async Task RejectsPicksOnceTheGameIsFinal()
     {
         var s = await SetupAsync(TimeSpan.FromHours(-3), GameState.Final);

@@ -284,6 +284,34 @@ public class BotPicksReadyNotificationHandlerTests(DatabaseFixture fixture)
         Assert.InRange(rank, bestRank, worstRank);
     }
 
+    [Theory]
+    [InlineData(BotPickStyle.Worst)]
+    [InlineData(BotPickStyle.Bad)]
+    [InlineData(BotPickStyle.Random)]
+    public async Task BotsNeverPickGoalies(BotPickStyle style)
+    {
+        // Goalies score least, so they sat at the bottom of the list the worst-picking bots take from.
+        var gameId = Seed.NewGameId();
+        Guid botId;
+        await using (var db = fixture.CreateContext())
+        {
+            var seed = new Seed(db);
+            var (lobby, _) = seed.Lobby([gameId]);
+            botId = seed.Bot(lobby, style).Id;
+            await db.SaveChangesAsync();
+        }
+
+        var game = TestGames.Create(gameId, DateTime.UtcNow.AddMinutes(20), playersPerTeam: 8);
+        var goalies = game.HomeTeam.Roster.TakeLast(2).Concat(game.AwayTeam.Roster.TakeLast(2)).ToList();
+        goalies.ForEach(g => g.Position = "G");
+
+        await RunAsync(game);
+
+        var picks = await PicksForAsync(botId, gameId);
+        Assert.Equal(2, picks.Count);
+        Assert.DoesNotContain(picks, p => goalies.Any(g => g.Id == p.PlayerId));
+    }
+
     [Fact]
     public async Task AverageBotFallsBackWhenItsRangeIsEmpty()
     {
