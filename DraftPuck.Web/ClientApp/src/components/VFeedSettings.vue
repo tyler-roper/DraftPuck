@@ -25,12 +25,21 @@ function update(value: Record<string, FeedChoice>) {
 
 <template>
   <div class="feed-settings">
+    <!-- One line whatever it says, and the reset keeps its place when hidden, so toggling never moves the rows. -->
     <div class="status" :class="{ trimmed: hiddenCount > 0 }">
-      <span v-if="hiddenCount > 0">
-        Showing <strong>{{ shownCount }}</strong> of {{ totalCount }} items · {{ hiddenCount }} hidden
-      </span>
-      <span v-else>Showing everything: {{ totalCount }} {{ totalCount === 1 ? 'item' : 'items' }} so far.</span>
-      <button v-if="!isEverything" type="button" class="reset" @click="filters = defaultFeedFilters()">Show everything</button>
+      <span v-if="hiddenCount > 0" class="count"
+        >Showing <strong>{{ shownCount }}</strong> of {{ totalCount }} items</span
+      >
+      <span v-else class="count">Showing all {{ totalCount }} {{ totalCount === 1 ? 'item' : 'items' }}</span>
+      <button
+        type="button"
+        class="reset"
+        :class="{ invisible: isEverything }"
+        :tabindex="isEverything ? -1 : 0"
+        @click="filters = defaultFeedFilters()"
+      >
+        Show everything
+      </button>
     </div>
 
     <h3 class="group-title">On the ice</h3>
@@ -64,6 +73,13 @@ function update(value: Record<string, FeedChoice>) {
   font-size: 13px;
   color: map-get($custom-colors, 'stone-400');
   background: map-get($custom-colors, 'stone-900');
+}
+
+.count {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status.trimmed {

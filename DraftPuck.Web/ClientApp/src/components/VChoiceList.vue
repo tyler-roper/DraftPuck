@@ -56,7 +56,10 @@ function select(key: string, value: V) {
 }
 
 // Icon, title and switch on one line; what the choice means underneath, as wide as the row allows.
+// Positioned, so its visually hidden radios (absolutely positioned) stay inside it. Otherwise they hang off the page
+// below a long list, making the whole page scroll (bottom nav and all), and focusing one scrolls the window to it.
 .setting {
+  position: relative;
   display: grid;
   grid-template-columns: auto 1fr auto;
   grid-template-areas:
