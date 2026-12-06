@@ -4,7 +4,9 @@ import VFeedList from '@/components/VFeedList.vue'
 import VFeedSettings from '@/components/VFeedSettings.vue'
 import VDrinkTimeline from '@/components/VDrinkTimeline.vue'
 import { useFeedFilters } from '@/composables/useFeedFilters'
-import { filterFeedItems } from '@/helpers/feedFilters'
+import { defaultFeedFilters, feedContextFor, filterFeedItems } from '@/helpers/feedFilters'
+import { storeToRefs } from 'pinia'
+import { useLobbyStore } from '@/stores/lobby'
 import type FeedItem from '@/models/feedItem'
 
 type View = 'feed' | 'list' | 'settings'
@@ -27,7 +29,12 @@ const currentView = ref<View>('feed')
 const feedRoot = ref<HTMLDivElement>()
 const feedList = ref<InstanceType<typeof VFeedList>>()
 const { filters } = useFeedFilters()
-const filteredItems = computed(() => filterFeedItems(props.items, filters.value))
+const { lobby, currentMember } = storeToRefs(useLobbyStore())
+// The lobby, as the filters need it: its games, who you are (for "Mine") and who's been picked (for "Picked").
+const feedContext = computed(() => feedContextFor(lobby.value ?? { gameIds: [], members: [] }, currentMember.value?.id))
+const filteredItems = computed(() => filterFeedItems(props.items, filters.value, feedContext.value))
+// The whole feed, for the settings' count of what's hidden.
+const allItemCount = computed(() => filterFeedItems(props.items, defaultFeedFilters(), feedContext.value).length)
 
 function scrollToTop() {
   feedRoot.value?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -84,7 +91,13 @@ defineExpose({ reveal })
     </div>
 
     <div class="d-flex flex-column-reverse flex-grow-1" style="justify-content: flex-end">
-      <VFeedSettings v-if="currentView === 'settings'" v-model="filters" class="flex-grow-1" />
+      <VFeedSettings
+        v-if="currentView === 'settings'"
+        v-model="filters"
+        :shown-count="filteredItems.length"
+        :total-count="allItemCount"
+        class="flex-grow-1"
+      />
       <VDrinkTimeline v-else-if="currentView === 'list'" />
       <VFeedList v-else ref="feedList" :items="filteredItems" @focused="scrollToTop" @quote="(item) => emit('quote', item)" />
     </div>
