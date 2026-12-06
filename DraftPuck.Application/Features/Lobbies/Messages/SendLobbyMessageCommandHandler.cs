@@ -34,8 +34,7 @@ public class SendLobbyMessageCommandHandler(IDbContext dbContext, IMediator medi
         }
 
         var quote = request.Quote;
-        if (quote != null)
-            await ValidateQuoteAsync(lobby, quote, ct);
+        var repliedTo = quote != null ? await ValidateQuoteAsync(lobby, quote, ct) : null;
 
         var message = new MessageEntity
         {
@@ -44,35 +43,45 @@ public class SendLobbyMessageCommandHandler(IDbContext dbContext, IMediator medi
             Message = text,
             QuotedLobbyEventId = quote?.LobbyEventId,
             QuotedGameId = quote?.GameId,
-            QuotedPlayId = quote?.PlayId
+            QuotedPlayId = quote?.PlayId,
+            QuotedMessageId = quote?.MessageId
         };
 
         dbContext.Messages.Add(message);
         await dbContext.SaveChangesAsync(ct);
 
-        await mediator.Publish(new MessageSentNotification(new(lobby, sender, message)), ct);
+        // Quoting your own message isn't replying to anyone.
+        await mediator.Publish(new MessageSentNotification(new(lobby, sender, message, repliedTo == sender.Id ? null : repliedTo)), ct);
     }
 
     /// <summary>
-    /// A quote is one item from this lobby's feed: one of its lobby events, or a play. The feed shows every game of the
-    /// day, not just the lobby's, so any play of a game we're following will do.
+    /// A quote is one thing: an item from this lobby's feed (one of its lobby events, or a play: the feed shows every game
+    /// of the day, not just the lobby's, so any play of a game we're following will do), or a message in its chat.
+    /// Returns the member whose message it quotes, for a reply.
     /// </summary>
-    private async Task ValidateQuoteAsync(LobbyEntity lobby, QuotedFeedItemDto quote, CancellationToken ct)
+    private async Task<Guid?> ValidateQuoteAsync(LobbyEntity lobby, MessageQuoteDto quote, CancellationToken ct)
     {
         switch (quote)
         {
-            case { LobbyEventId: { } eventId, GameId: null, PlayId: null }:
+            case { LobbyEventId: { } eventId, GameId: null, PlayId: null, MessageId: null }:
                 var isInFeed = await dbContext.LobbyEvents.Where(LobbyFeedEvents.Of(lobby)).AnyAsync(e => e.Id == eventId, ct);
                 if (!isInFeed) throw new BadRequestException("That feed item isn't in this lobby.");
-                break;
+                return null;
 
-            case { LobbyEventId: null, GameId: { } gameId, PlayId: { } playId }:
+            case { LobbyEventId: null, GameId: { } gameId, PlayId: { } playId, MessageId: null }:
                 var game = await gameCache.GetGameByIdAsync(gameId);
                 if (game?.Plays.Any(p => p.Id == playId) != true) throw new BadRequestException("That play isn't in the game.");
-                break;
+                return null;
+
+            case { LobbyEventId: null, GameId: null, PlayId: null, MessageId: { } messageId }:
+                var author = await dbContext.Messages
+                    .Where(m => m.Id == messageId && !m.IsDeleted && m.LobbyMember.LobbyId == lobby.Id)
+                    .Select(m => (Guid?)m.LobbyMemberId)
+                    .FirstOrDefaultAsync(ct);
+                return author ?? throw new BadRequestException("That message isn't in this lobby's chat.");
 
             default:
-                throw new BadRequestException("A quote is a lobby event, or a game and one of its plays.");
+                throw new BadRequestException("A quote is a lobby event, a game and one of its plays, or a message.");
         }
     }
 }

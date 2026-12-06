@@ -15,6 +15,7 @@ import { parseAllDates } from '@/helpers/dateHelpers'
 import { parseLobbyEventText } from '@/helpers/lobbyEventTemplateHelpers'
 import { buildFeedItems } from '@/helpers/feedHelpers'
 import type FeedItem from '@/models/feedItem'
+import type { DraftQuote } from '@/helpers/chatQuotes'
 import { sortGamesForLobby } from '@/helpers/gameHelpers'
 import { runChatCommand } from '@/helpers/chatCommands'
 import { messageForDrinkEvent } from '@/helpers/drinkMessageHelpers'
@@ -60,8 +61,8 @@ const selectedGame = ref<Game>()
 const openModal = ref<'instructions' | 'notifications' | 'share'>()
 const vChat = ref<InstanceType<typeof VChat> | null>(null)
 const vFeed = ref<InstanceType<typeof VFeed> | null>(null)
-// The feed item the message being written quotes.
-const quotedItem = ref<FeedItem>()
+// What the message being written quotes: a feed item (from the feed) or a message (a reply, set in the chat).
+const draftQuote = ref<DraftQuote>()
 const shouldAnimateFeed = ref(false)
 const isInitialLoad = ref(true)
 //#endregion
@@ -169,7 +170,7 @@ async function selectGame(game: Game | undefined) {
 
 /** Starts a chat message quoting a feed item (swiped, or its quote button), on a phone by switching to the chat. */
 async function quoteInChat(item: FeedItem) {
-  quotedItem.value = item
+  draftQuote.value = { feedItem: item }
   await setView('chat')
   vChat.value?.focusInput()
 }
@@ -248,7 +249,7 @@ watch(
             />
             <VChat
               ref="vChat"
-              v-model:quote="quotedItem"
+              v-model:quote="draftQuote"
               :messages="chatMessages"
               :feed-items="feedItemsByKey"
               class="flex-grow-1 v-chat"

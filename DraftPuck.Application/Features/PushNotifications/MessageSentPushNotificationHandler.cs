@@ -24,7 +24,9 @@ public class MessageSentPushNotificationHandler(IPushNotificationService firebas
         {
             var member = members[user.Id];
             var preference = member.ChatNotificationPreference;
-            var isMentioned = message.Message.Contains($"@{member.Name}", StringComparison.OrdinalIgnoreCase);
+            // Quoting someone's message is a reply to them, and they hear about it like a mention.
+            var isRepliedTo = member.Id == notification.Data.RepliedToMemberId;
+            var isMentioned = isRepliedTo || message.Message.Contains($"@{member.Name}", StringComparison.OrdinalIgnoreCase);
 
             if (!isMentioned && preference == NotificationPreference.All)
             {
@@ -34,7 +36,8 @@ public class MessageSentPushNotificationHandler(IPushNotificationService firebas
             else if (isMentioned && preference != NotificationPreference.None)
             {
                 var data = new Dictionary<string, string> { { "lobbyEventType", "chatMessage" }, { "isRelevant", "true" } };
-                await firebaseService.SendLobbyEventNotification(lobby.JoinCode, $"{sender.Name} mentioned you.", message.Message, user.PushTokens(), data);
+                var title = isRepliedTo ? $"{sender.Name} replied to you." : $"{sender.Name} mentioned you.";
+                await firebaseService.SendLobbyEventNotification(lobby.JoinCode, title, message.Message, user.PushTokens(), data);
             }
         });
     }

@@ -11,7 +11,8 @@ public record LobbyMemberEventPayload(LobbyEntity Lobby, LobbyMemberEntity Membe
 public record LobbyNameChangeEventPayload(LobbyEntity Lobby, LobbyMemberEntity Member, string OldName);
 public record LobbyPickEventPayload(LobbyEntity Lobby, LobbyMemberEntity Member, LobbyMemberPickEntity Pick);
 public record LobbyDrinkEventPayload(LobbyEntity Lobby, LobbyMemberEntity Sender, LobbyMemberEntity Recipient, DrinkEntity Drink);
-public record LobbyMessageEventPayload(LobbyEntity Lobby, LobbyMemberEntity Sender, MessageEntity Message);
+/// <param name="RepliedToMemberId">The member whose message this one quotes (not the sender): they hear about it like a mention.</param>
+public record LobbyMessageEventPayload(LobbyEntity Lobby, LobbyMemberEntity Sender, MessageEntity Message, Guid? RepliedToMemberId = null);
 public record DrinkInvalidatedPayload(LobbyEntity Lobby, LobbyMemberEntity Sender, LobbyMemberEntity Recipient, DrinkEntity Drink);
 public record DrinkRemovedPayload(LobbyEntity Lobby, LobbyMemberEntity Member, DrinkEntity Drink);
 public record DrinkAwardedPayload(LobbyEntity Lobby, LobbyMemberEntity Member, DrinkEntity Drink);

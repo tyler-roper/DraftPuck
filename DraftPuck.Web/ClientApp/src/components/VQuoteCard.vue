@@ -1,29 +1,28 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { format } from 'date-fns'
-import type FeedItem from '@/models/feedItem'
-import { feedAccentColor } from '@/helpers/feedItemStyles'
+import type { QuoteCard } from '@/helpers/chatQuotes'
 
-/** A feed item quoted in chat: above a message, or above the chat box while writing one. */
-const props = defineProps<{
-  /** The quoted item, or undefined when it's no longer in the feed (a goal called back, say). */
-  item?: FeedItem
+/** Something quoted in chat (a feed item, or a message being replied to): above a message, or above the chat box. */
+defineProps<{
+  /** What to show, or undefined when it's gone (a goal called back, a deleted message). */
+  card?: QuoteCard
+  /** What to say when it's gone. */
+  missing: string
+  /** Where tapping it goes ("Show in the feed"). */
+  openLabel?: string
   /** Writing: the quote can be taken off the message. */
   removable?: boolean
 }>()
 const emit = defineEmits<{ open: []; remove: [] }>()
-
-const accent = computed(() => (props.item ? feedAccentColor(props.item) : undefined))
 </script>
 
 <template>
-  <div class="feed-quote" :class="{ gone: !item }" :style="accent ? { '--accent': accent } : {}">
-    <button v-if="item" type="button" class="body" title="Show in the feed" @click="emit('open')">
-      <span class="title">{{ item.title }} · {{ format(item.time, 'p') }}</span>
-      <!-- Feed text is HTML built from escaped names, as in the feed. -->
-      <span class="text" v-html="item.text"></span>
+  <div class="quote-card" :class="{ gone: !card }" :style="card ? { '--accent': card.accent } : {}">
+    <button v-if="card" type="button" class="body" :title="openLabel" @click="emit('open')">
+      <span class="title">{{ card.title }}</span>
+      <!-- Escaped already: feed text is built from escaped names, and message text is escaped by the card's helper. -->
+      <span class="text" v-html="card.html"></span>
     </button>
-    <span v-else class="body">No longer in the feed</span>
+    <span v-else class="body">{{ missing }}</span>
     <button v-if="removable" type="button" class="remove" aria-label="Don't quote it" @click="emit('remove')">✕</button>
   </div>
 </template>
@@ -31,7 +30,7 @@ const accent = computed(() => (props.item ? feedAccentColor(props.item) : undefi
 <style scoped lang="scss">
 @import '@/assets/scss/custom-colors.scss';
 
-.feed-quote {
+.quote-card {
   --accent: #{map-get($custom-colors, 'stone-500')};
   display: flex;
   align-items: stretch;
