@@ -35,7 +35,21 @@ const DRINK_EVENT_TYPES = [LobbyEventType.DrinkAwarded, LobbyEventType.DrinkAssi
 export function goalKeyFor(item: FeedItem): string | undefined {
   const event = item.lobbyEvent
   if (!event || !DRINK_EVENT_TYPES.includes(event.lobbyEventType) || event.gameId == null || event.gameEventId == null) return undefined
-  return `play-${event.gameId}-${event.gameEventId}`
+  return FeedItem.playKey(event.gameId, event.gameEventId)
+}
+
+/** How a chat message quotes this item: by its lobby event, or by its game and play. */
+export function quoteOf(item: FeedItem): QuotedFeedItem | undefined {
+  if (item.lobbyEvent) return { lobbyEventId: item.lobbyEvent.id }
+  if (item.gameId != null && item.playId != null) return { gameId: item.gameId, playId: item.playId }
+  return undefined
+}
+
+/** The feed key of a quoted item, to find it in the feed (where it may no longer be, e.g. a goal called back). */
+export function quotedFeedKey(quote: QuotedFeedItem): string | undefined {
+  if (quote.lobbyEventId) return FeedItem.eventKey(quote.lobbyEventId)
+  if (quote.gameId != null && quote.playId != null) return FeedItem.playKey(quote.gameId, quote.playId)
+  return undefined
 }
 
 /** A goal and every drink event that came from it: what lights up when you follow a link. */

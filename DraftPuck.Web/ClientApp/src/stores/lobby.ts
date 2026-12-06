@@ -171,13 +171,16 @@ export const useLobbyStore = defineStore('lobby', () => {
     await getLobby(joinCode)
   }
 
-  /** Shows the message immediately, and takes it back (and rethrows) if the server doesn't accept it. */
-  async function sendMessage(messageText: string) {
+  /**
+   * Shows the message immediately, and takes it back (and rethrows) if the server doesn't accept it.
+   * @param quote A feed item to quote above it.
+   */
+  async function sendMessage(messageText: string, quote?: QuotedFeedItem) {
     if (!lobby.value) return
 
     const member = lobby.value.members.find((m) => m.userId === currentUserId.value)
     if (!member) return
-    const message: Message = { id: crypto.randomUUID(), lobbyMemberId: member.id, message: messageText, sent: new Date() }
+    const message: Message = { id: crypto.randomUUID(), lobbyMemberId: member.id, message: messageText, sent: new Date(), quote }
 
     addMessageToStore(message)
     try {
@@ -196,9 +199,7 @@ export const useLobbyStore = defineStore('lobby', () => {
 
   /** Every member's messages plus local system messages (e.g. command output), oldest first. */
   const chatMessages = computed(() => {
-    const memberMessages = (lobby.value?.members ?? []).flatMap(
-      (member) => member.messages?.map((msg) => new MessageViewModel(member, msg.message, msg.sent, msg.id)) ?? []
-    )
+    const memberMessages = (lobby.value?.members ?? []).flatMap((member) => member.messages?.map((msg) => new MessageViewModel(member, msg)) ?? [])
     return [...memberMessages, ...systemMessages.value].sort((a, b) => compareAsc(a.sent, b.sent))
   })
   //#endregion

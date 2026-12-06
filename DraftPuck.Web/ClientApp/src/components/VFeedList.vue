@@ -12,12 +12,21 @@ const props = defineProps<{
 const emit = defineEmits<{
   // Focused on a goal: the page scrolls to the top, where the goal and its drinks now are.
   focused: []
+  // Quote this item in chat.
+  quote: [item: FeedItem]
 }>()
 
 const { focus, goalsByKey, follow, clear, isCollapsed } = useFeedFocus(() => props.items)
 
 // Only items that just arrived slide in; not the first render, a load, or items a filter brings back.
 const arrivals = useNewArrivals(() => props.items.map((item) => item.key))
+
+/** Makes sure the item isn't collapsed away by a focus on some goal. */
+function uncover(key: string) {
+  if (isCollapsed(key)) clear()
+}
+
+defineExpose({ uncover })
 
 function followLink(goalKey: string) {
   if (follow(goalKey)) emit('focused')
@@ -33,7 +42,9 @@ function followLink(goalKey: string) {
       :item="item"
       :linked-goal="goalsByKey.get(goalKeyFor(item) ?? '')"
       :class="{ 'is-new': arrivals.isNew(item.key), collapsed: isCollapsed(item.key) }"
+      quotable
       @follow-link="followLink"
+      @quote="emit('quote', item)"
       :style="{ '--arrival': Math.max(arrivals.arrivalOrder(item.key), 0) }"
     />
   </TransitionGroup>

@@ -5,6 +5,7 @@ import LobbyService from '@/services/LobbyService'
 import PickRequest from '@/models/pickRequest'
 import { useUserStore } from '@/stores/user'
 import type Bot from '@/models/bot'
+import type MessageViewModel from '@/models/messageViewModel'
 
 vi.mock('@/services/LobbyService', () => ({
   default: {
@@ -171,6 +172,16 @@ describe('lobby store changes', () => {
 
     store.addMessageToStore({ ...sent, sent: new Date() })
     expect(store.chatMessages.map((m) => m.message)).toEqual(['hello'])
+  })
+
+  it('sends and shows a message quoting a feed item', async () => {
+    const store = setupMembers()
+    vi.mocked(LobbyService.sendMessage).mockResolvedValueOnce(undefined)
+
+    await store.sendMessage('Called it', { gameId: 10, playId: 7 })
+
+    expect(vi.mocked(LobbyService.sendMessage).mock.lastCall![1].quote).toEqual({ gameId: 10, playId: 7 })
+    expect((store.chatMessages[0] as MessageViewModel).quote).toEqual({ gameId: 10, playId: 7 })
   })
 
   // A refetch that reads the lobby just after a message is saved can arrive before the message's push does.

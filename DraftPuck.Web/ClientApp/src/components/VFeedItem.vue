@@ -8,15 +8,23 @@ import { drinkAvatarMemberId, lobbyEventStyle } from '@/helpers/feedItemStyles'
 import { bannerStyle } from '@/helpers/calloutHelpers'
 import VIcon from '@/components/VIcon.vue'
 import { goalDrinks } from '@/helpers/feedHelpers'
+import { useSwipeAction } from '@/composables/useSwipeAction'
 
 const props = defineProps<{
   item: FeedItem
   /** For a drink event: the goal it came from, if it's in the feed. */
   linkedGoal?: FeedItem
+  /** Whether it can be quoted in chat: swiped left on a phone, or its quote button with a mouse. */
+  quotable?: boolean
 }>()
-const emit = defineEmits<{ followLink: [goalKey: string] }>()
+const emit = defineEmits<{ followLink: [goalKey: string]; quote: [] }>()
 
 const { lobby } = storeToRefs(useLobbyStore())
+
+const SWIPE_THRESHOLD = 64
+const swipe = useSwipeAction(() => emit('quote'), { threshold: SWIPE_THRESHOLD })
+const swipeHandlers = computed(() => (props.quotable ? swipe.handlers : {}))
+const { offset: swipeOffset, isSwiping, isArmed } = swipe
 
 const eventStyle = computed(() => (props.item.lobbyEvent ? lobbyEventStyle(props.item.lobbyEvent.lobbyEventType) : undefined))
 const callout = computed(() => (eventStyle.value?.tone === 'callout' ? bannerStyle(props.item.lobbyEvent!.lobbyEventType) : undefined))
@@ -56,44 +64,69 @@ const itemStyle = computed(() => ({
 </script>
 
 <template>
-  <div class="feed-item" :class="[`layout-${item.layout}`, eventStyle && `tone-${eventStyle.tone}`]" :style="itemStyle" :data-feed-key="item.key">
-    <div class="side">
-      <img v-if="item.teams.length === 1" class="logo" :src="`/img/logos/${team.logo}`" :alt="team.abbreviation" />
-      <span v-else-if="item.teams.length === 2" class="pair">
-        <img v-for="t in item.teams" :key="t.abbreviation" :src="`/img/logos/${t.logo}`" :alt="t.abbreviation" />
-      </span>
-      <span v-else-if="eventStyle?.avatar" class="person" :class="eventStyle.avatar">
-        <span
-          class="avatar"
-          :style="avatarMember?.avatarPath && !avatarMember.isGuest ? { backgroundImage: `url(${avatarMember.avatarPath})` } : {}"
-          >{{ avatarMember?.avatarPath && !avatarMember.isGuest ? '' : (avatarMember?.name.charAt(0).toUpperCase() ?? '?') }}</span
-        >
-        <span class="badge-corner">{{ eventStyle.avatar === 'earner' ? '🚨' : '🍺' }}</span>
-      </span>
-      <span v-else-if="eventStyle" class="ico"><VIcon :icon="eventStyle.icon" prefix="sr" /></span>
-    </div>
-
-    <div class="main">
-      <div class="head">
-        <span class="title">{{ title }}</span>
-        <span class="time">{{ time }}</span>
-      </div>
-      <!-- Event and play text is HTML built from escaped names (and the player badge). -->
-      <div class="text" v-html="item.text"></div>
-      <div v-if="item.detail || drinksThisGame" class="detail">
-        <span v-if="item.detail" v-html="item.detail"></span>
-        <span v-if="item.detail && drinksThisGame"> · </span>
-        <span v-if="drinksThisGame">🍺 {{ drinksThisGame }} {{ drinksThisGame === 1 ? 'drink' : 'drinks' }} this game</span>
-      </div>
-      <div v-if="trail.length" class="trail">
-        <span v-for="(drink, i) in trail" :key="i" :class="drink.recipient ? 'done' : 'waiting'">
-          <template v-if="drink.recipient">🍺 {{ drink.earner }} earned a drink → handed to {{ drink.recipient }}</template>
-          <template v-else>🍺 {{ drink.earner }}'s drink · not handed out yet 👀</template>
+  <!-- The row stays put and clips; the card inside slides left as it's swiped, uncovering the quote hint behind it. -->
+  <div
+    class="feed-row"
+    :class="{ glow: eventStyle?.tone === 'callout', quotable, swiping: isSwiping }"
+    :style="itemStyle"
+    :data-feed-key="item.key"
+    v-on="swipeHandlers"
+  >
+    <span
+      v-if="quotable"
+      class="swipe-hint"
+      :class="{ armed: isArmed }"
+      :style="{ opacity: Math.min(swipeOffset / SWIPE_THRESHOLD, 1) }"
+      aria-hidden="true"
+    >
+      <VIcon icon="quote-right" />
+    </span>
+    <div
+      class="feed-item"
+      :class="[`layout-${item.layout}`, eventStyle && `tone-${eventStyle.tone}`]"
+      :style="swipeOffset ? { transform: `translateX(-${swipeOffset}px)` } : undefined"
+    >
+      <div class="side">
+        <img v-if="item.teams.length === 1" class="logo" :src="`/img/logos/${team.logo}`" :alt="team.abbreviation" />
+        <span v-else-if="item.teams.length === 2" class="pair">
+          <img v-for="t in item.teams" :key="t.abbreviation" :src="`/img/logos/${t.logo}`" :alt="t.abbreviation" />
         </span>
+        <span v-else-if="eventStyle?.avatar" class="person" :class="eventStyle.avatar">
+          <span
+            class="avatar"
+            :style="avatarMember?.avatarPath && !avatarMember.isGuest ? { backgroundImage: `url(${avatarMember.avatarPath})` } : {}"
+            >{{ avatarMember?.avatarPath && !avatarMember.isGuest ? '' : (avatarMember?.name.charAt(0).toUpperCase() ?? '?') }}</span
+          >
+          <span class="badge-corner">{{ eventStyle.avatar === 'earner' ? '🚨' : '🍺' }}</span>
+        </span>
+        <span v-else-if="eventStyle" class="ico"><VIcon :icon="eventStyle.icon" prefix="sr" /></span>
       </div>
-      <button v-if="linkedGoal" type="button" class="goal-link" @click="emit('followLink', linkedGoal.key)">
-        ↩ {{ linkedGoal.scorer ? `${linkedGoal.scorer}'s goal` : 'The goal' }} · {{ format(linkedGoal.time, 'p') }}
-      </button>
+
+      <div class="main">
+        <div class="head">
+          <span class="title">{{ title }}</span>
+          <span class="time">{{ time }}</span>
+          <button v-if="quotable" type="button" class="quote-button" title="Quote in chat" aria-label="Quote in chat" @click="emit('quote')">
+            <VIcon icon="quote-right" />
+          </button>
+        </div>
+        <!-- Event and play text is HTML built from escaped names (and the player badge). -->
+        <div class="text" v-html="item.text"></div>
+        <div v-if="item.detail || drinksThisGame" class="detail">
+          <span v-if="item.detail" v-html="item.detail"></span>
+          <span v-if="item.detail && drinksThisGame"> · </span>
+          <span v-if="drinksThisGame">🍺 {{ drinksThisGame }} {{ drinksThisGame === 1 ? 'drink' : 'drinks' }} this game</span>
+        </div>
+        <div v-if="trail.length" class="trail">
+          <span v-for="(drink, i) in trail" :key="i" :class="drink.recipient ? 'done' : 'waiting'">
+            <template v-if="drink.recipient">🍺 {{ drink.earner }} earned a drink → handed to {{ drink.recipient }}</template>
+            <template v-else>🍺 {{ drink.earner }}'s drink · not handed out yet 👀</template>
+          </span>
+        </div>
+        <button v-if="linkedGoal" type="button" class="goal-link" @click="emit('followLink', linkedGoal.key)">
+          ↩ {{ linkedGoal.scorer ? `${linkedGoal.scorer}'s goal` : 'The goal' }} · {{ format(linkedGoal.time, 'p') }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -101,14 +134,105 @@ const itemStyle = computed(() => ({
 <style scoped lang="scss">
 @import '@/assets/scss/custom-colors.scss';
 
+// The row: clips the card as it slides (and as the feed collapses it), and holds the quote hint behind it.
+.feed-row {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
 // Every item: a 64px column on the left (team block, logos, icon or avatar), then the title line, the text and a detail.
 .feed-item {
+  position: relative;
+  z-index: 1;
   display: flex;
   min-height: 64px;
   border-radius: 12px;
   overflow: hidden;
   color: map-get($custom-colors, 'stone-200');
   background: map-get($custom-colors, 'stone-850');
+  transition: transform 0.2s ease;
+}
+
+// Quotable rows scroll up and down but swipe sideways.
+.feed-row.quotable {
+  touch-action: pan-y;
+}
+
+// While swiping, the card follows the finger exactly; let go and it springs back.
+.feed-row.swiping .feed-item {
+  transition: none;
+}
+
+.swipe-hint {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  color: map-get($custom-colors, 'stone-200');
+  background: map-get($custom-colors, 'stone-800');
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+// Far enough: let go to quote.
+.swipe-hint.armed {
+  color: map-get($custom-colors, 'stone-900');
+  background: map-get($custom-colors, 'primary');
+  transform: scale(1.12);
+}
+
+// With a mouse: a quote button by the time, shown on hover (or keyboard focus). Phones swipe instead.
+.quote-button {
+  margin: -4px -6px -4px 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1;
+  color: map-get($custom-colors, 'stone-400');
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.feed-row:hover .quote-button,
+.quote-button:focus-visible {
+  opacity: 1;
+}
+
+.quote-button:hover {
+  color: white;
+  background: map-get($custom-colors, 'stone-700');
+}
+
+@media (hover: none) {
+  .quote-button {
+    display: none;
+  }
+}
+
+// Jumped to from a quote in chat: a brief amber ring.
+.feed-row.flash .feed-item {
+  animation: flash 1.6s ease;
+}
+
+@keyframes flash {
+  0%,
+  60% {
+    box-shadow: inset 0 0 0 2px map-get($custom-colors, 'primary');
+  }
+  100% {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
 }
 
 .side {
@@ -379,10 +503,13 @@ const itemStyle = computed(() => ({
   border: 1px solid map-get($custom-colors, 'stone-700');
 }
 
-// Callouts: the flare.
+// Callouts: the flare. The glow is the row's, which (unlike the card's) its clipping doesn't cut off.
+.feed-row.glow {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--tone) 28%, transparent);
+}
+
 .tone-callout {
   border: 1px solid var(--tone);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--tone) 28%, transparent);
   background: linear-gradient(
     110deg,
     color-mix(in srgb, var(--tone) 26%, map-get($custom-colors, 'stone-850')),

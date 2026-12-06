@@ -237,7 +237,7 @@ public class LobbyActivityTests(DatabaseFixture fixture)
         async Task Send(Guid userId, string message)
         {
             await using var db = fixture.CreateContext();
-            await new SendLobbyMessageCommandHandler(db, _mediator).Handle(new SendLobbyMessageCommand { Code = s.Code, UserId = userId, Message = message }, default);
+            await new SendLobbyMessageCommandHandler(db, _mediator, _gameCache).Handle(new SendLobbyMessageCommand { Code = s.Code, UserId = userId, Message = message }, default);
         }
 
         await Send(s.Member.UserId, "Go team");
@@ -258,7 +258,7 @@ public class LobbyActivityTests(DatabaseFixture fixture)
         async Task Send(Guid userId, string message)
         {
             await using var db = fixture.CreateContext();
-            await new SendLobbyMessageCommandHandler(db, _mediator).Handle(new SendLobbyMessageCommand { Id = id, Code = s.Code, UserId = userId, Message = message }, default);
+            await new SendLobbyMessageCommandHandler(db, _mediator, _gameCache).Handle(new SendLobbyMessageCommand { Id = id, Code = s.Code, UserId = userId, Message = message }, default);
         }
 
         await Send(s.Member.UserId, "Go team");
@@ -269,6 +269,125 @@ public class LobbyActivityTests(DatabaseFixture fixture)
         var saved = Assert.Single(await check.Messages.Where(m => m.LobbyMember.Lobby.JoinCode == s.Code).ToListAsync());
         Assert.Equal((id, "Go team"), (saved.Id, saved.Message));
         await _mediator.Received(1).Publish(Arg.Is<MessageSentNotification>(n => n.Data.Message.Id == id), Arg.Any<CancellationToken>());
+    }
+
+    // --- Quoting the feed ---
+
+    private sealed record FeedSetup(Setup Lobby, Guid OwnEventId, Guid LobbyWideEventId, Guid OtherLobbysEventId, int GoalId);
+
+    /// <summary>
+    /// A lobby whose feed has one of its own events, an event for every lobby, and a goal in its game; plus another
+    /// lobby's event. The lobby is dated in the past, so the lobby-wide event shows up in no other test's feed.
+    /// </summary>
+    private async Task<FeedSetup> SetupFeedAsync()
+    {
+        var s = await SetupAsync(GameState.Live);
+        var game = TestGames.Create(s.GameId, DateTime.UtcNow, GameState.Live);
+        var goal = TestGames.Goal(playId: 51, period: 1, timeInPeriod: "05:00", TestGames.HomePlayer(0), TestGames.HomeTeamId);
+        game.Plays.Add(goal);
+        _gameCache.GetGameByIdAsync(s.GameId).Returns(game);
+
+        var created = new DateTime(2001, 2, 3, 18, 0, 0, DateTimeKind.Utc);
+        await using var db = fixture.CreateContext();
+        var lobby = await db.Lobbies.SingleAsync(l => l.JoinCode == s.Code);
+        lobby.Created = created;
+        var (otherLobby, _) = new Seed(db).Lobby([s.GameId]);
+
+        LobbyEventEntity Event(Guid? lobbyId) => new()
+        {
+            Id = Guid.NewGuid(),
+            LobbyId = lobbyId,
+            Title = "Drink Awarded",
+            Text = "Someone earned a drink.",
+            LobbyEventType = LobbyEventType.DrinkAwarded,
+            TimeUtc = created.AddHours(1),
+            Created = created.AddHours(1)
+        };
+        var (own, lobbyWide, others) = (Event(lobby.Id), Event(null), Event(otherLobby.Id));
+        db.LobbyEvents.AddRange(own, lobbyWide, others);
+        await db.SaveChangesAsync();
+        return new FeedSetup(s, own.Id, lobbyWide.Id, others.Id, goal.Id);
+    }
+
+    private async Task SendQuoteAsync(Setup s, string message, QuotedFeedItemDto quote)
+    {
+        await using var db = fixture.CreateContext();
+        await new SendLobbyMessageCommandHandler(db, _mediator, _gameCache)
+            .Handle(new SendLobbyMessageCommand { Id = Guid.NewGuid(), Code = s.Code, UserId = s.Member.UserId, Message = message, Quote = quote }, default);
+    }
+
+    [Fact]
+    public async Task AMessageCanQuoteAnythingInTheLobbysFeed()
+    {
+        var f = await SetupFeedAsync();
+
+        await SendQuoteAsync(f.Lobby, "Our event", new() { LobbyEventId = f.OwnEventId });
+        await SendQuoteAsync(f.Lobby, "Everyone's event", new() { LobbyEventId = f.LobbyWideEventId });
+        await SendQuoteAsync(f.Lobby, "Called it", new() { GameId = f.Lobby.GameId, PlayId = f.GoalId });
+
+        await using var db = fixture.CreateContext();
+        var lobby = await new GetLobbyByCodeQueryHandler(db, TestServices.Mapper())
+            .Handle(new GetLobbyByCodeQuery { Code = f.Lobby.Code, UserId = f.Lobby.Other.UserId }, default);
+        var quotes = lobby.Members.SelectMany(m => m.Messages).ToDictionary(m => m.Message, m => m.Quote);
+        Assert.Equal((f.OwnEventId, null, null), Parts(quotes["Our event"]));
+        Assert.Equal((f.LobbyWideEventId, null, null), Parts(quotes["Everyone's event"]));
+        Assert.Equal((null, f.Lobby.GameId, f.GoalId), Parts(quotes["Called it"]));
+
+        static (Guid?, int?, int?) Parts(QuotedFeedItemDto? q) => (q?.LobbyEventId, q?.GameId, q?.PlayId);
+    }
+
+    [Fact]
+    public async Task AMessageCanQuoteAPlayFromAnyOfTheDaysGames()
+    {
+        // The feed shows every game of the day, including ones nobody in the lobby picked from.
+        var f = await SetupFeedAsync();
+        var otherGameId = Seed.NewGameId();
+        var otherGame = TestGames.Create(otherGameId, DateTime.UtcNow, GameState.Live);
+        otherGame.Plays.Add(TestGames.Goal(playId: 8, period: 2, timeInPeriod: "01:00", TestGames.AwayPlayer(0), TestGames.AwayTeamId));
+        _gameCache.GetGameByIdAsync(otherGameId).Returns(otherGame);
+
+        await SendQuoteAsync(f.Lobby, "Elsewhere tonight", new() { GameId = otherGameId, PlayId = 8 });
+
+        await using var db = fixture.CreateContext();
+        var saved = await db.Messages.SingleAsync(m => m.LobbyMember.Lobby.JoinCode == f.Lobby.Code);
+        Assert.Equal((otherGameId, 8), (saved.QuotedGameId, saved.QuotedPlayId));
+    }
+
+    [Fact]
+    public async Task AMessageWithoutAQuoteHasNone()
+    {
+        var s = await SetupAsync();
+        await using (var db = fixture.CreateContext())
+            await new SendLobbyMessageCommandHandler(db, _mediator, _gameCache)
+                .Handle(new SendLobbyMessageCommand { Code = s.Code, UserId = s.Member.UserId, Message = "Plain" }, default);
+
+        await using var check = fixture.CreateContext();
+        var lobby = await new GetLobbyByCodeQueryHandler(check, TestServices.Mapper())
+            .Handle(new GetLobbyByCodeQuery { Code = s.Code, UserId = s.Member.UserId }, default);
+        Assert.Null(Assert.Single(lobby.Members.SelectMany(m => m.Messages)).Quote);
+    }
+
+    [Fact]
+    public async Task AQuoteMustBeOneItemFromTheLobbysFeed()
+    {
+        var f = await SetupFeedAsync();
+        var gameId = f.Lobby.GameId;
+        QuotedFeedItemDto[] refused =
+        [
+            new() { LobbyEventId = f.OtherLobbysEventId },               // another lobby's event
+            new() { LobbyEventId = Guid.NewGuid() },                     // no such event
+            new() { GameId = Seed.NewGameId(), PlayId = f.GoalId },      // a game we don't have
+            new() { GameId = gameId, PlayId = 999 },                     // no such play
+            new() { GameId = gameId },                                   // a game but no play
+            new() { LobbyEventId = f.OwnEventId, GameId = gameId, PlayId = f.GoalId }, // two items at once
+            new()                                                        // nothing
+        ];
+
+        foreach (var quote in refused)
+            await Assert.ThrowsAsync<BadRequestException>(() => SendQuoteAsync(f.Lobby, "Look", quote));
+
+        await using var db = fixture.CreateContext();
+        Assert.False(await db.Messages.AnyAsync(m => m.LobbyMember.Lobby.JoinCode == f.Lobby.Code));
     }
 
     [Fact]

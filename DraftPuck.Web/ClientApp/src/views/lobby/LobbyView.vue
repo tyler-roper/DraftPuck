@@ -14,6 +14,7 @@ import { useEventQueue } from '@/composables/useEventQueue'
 import { parseAllDates } from '@/helpers/dateHelpers'
 import { parseLobbyEventText } from '@/helpers/lobbyEventTemplateHelpers'
 import { buildFeedItems } from '@/helpers/feedHelpers'
+import type FeedItem from '@/models/feedItem'
 import { sortGamesForLobby } from '@/helpers/gameHelpers'
 import { runChatCommand } from '@/helpers/chatCommands'
 import { messageForDrinkEvent } from '@/helpers/drinkMessageHelpers'
@@ -58,6 +59,9 @@ const currentView = ref<LobbyView>('picks')
 const selectedGame = ref<Game>()
 const openModal = ref<'instructions' | 'notifications' | 'share'>()
 const vChat = ref<InstanceType<typeof VChat> | null>(null)
+const vFeed = ref<InstanceType<typeof VFeed> | null>(null)
+// The feed item the message being written quotes.
+const quotedItem = ref<FeedItem>()
 const shouldAnimateFeed = ref(false)
 const isInitialLoad = ref(true)
 //#endregion
@@ -119,6 +123,7 @@ function reportError(error: unknown) {
 //#region computed
 const templatedEvents = computed(() => events.value.map(fillEventTemplate))
 const feedItems = computed(() => (lobby.value ? buildFeedItems(games.value, templatedEvents.value, lobby.value.created, appIsTestMode.value) : []))
+const feedItemsByKey = computed(() => new Map(feedItems.value.map((item) => [item.key, item])))
 const sortedGames = computed(() => sortGamesForLobby(games.value, lobby.value?.gameIds ?? []))
 //#endregion
 
@@ -160,6 +165,19 @@ async function selectGame(game: Game | undefined) {
   if (currentView.value !== 'picks') setView('picks')
   await nextTick()
   if (selectedGame.value?.id !== game?.id) selectedGame.value = game
+}
+
+/** Starts a chat message quoting a feed item (swiped, or its quote button), on a phone by switching to the chat. */
+async function quoteInChat(item: FeedItem) {
+  quotedItem.value = item
+  await setView('chat')
+  vChat.value?.focusInput()
+}
+
+/** Shows a feed item a chat message quotes, on a phone by switching to the feed. */
+async function showFeedItem(key: string) {
+  await setView('feed')
+  if (!(await vFeed.value?.reveal(key))) toast.info("That's hidden by your feed settings.")
 }
 
 // New feed items briefly animate the feed, except while it first fills up.
@@ -214,7 +232,13 @@ watch(
           <div class="feed flex-shrink-0 d-flex flex-column" :class="{ 'hide-mobile': currentView === 'game' }" style="width: 400px">
             <VScoresRibbon class="d-sm-none" :games="sortedGames" :selected-game="selectedGame" @on-score-clicked="selectGame" />
             <VLobbyOverview class="lobby-overview v-lobby-overview flex-grow-1" :class="{ 'hide-mobile': currentView !== 'lobby' }" />
-            <VFeed class="flex-grow-1 v-feed" :items="feedItems" :class="{ 'hide-mobile': currentView !== 'feed', animate: shouldAnimateFeed }" />
+            <VFeed
+              ref="vFeed"
+              class="flex-grow-1 v-feed"
+              :items="feedItems"
+              :class="{ 'hide-mobile': currentView !== 'feed', animate: shouldAnimateFeed }"
+              @quote="quoteInChat"
+            />
             <VPicks
               @select-game="selectGame"
               class="flex-grow-1 v-picks d-sm-none"
@@ -224,10 +248,13 @@ watch(
             />
             <VChat
               ref="vChat"
+              v-model:quote="quotedItem"
               :messages="chatMessages"
+              :feed-items="feedItemsByKey"
               class="flex-grow-1 v-chat"
               :class="{ 'hide-mobile': currentView !== 'chat' }"
               @command="handleCommand"
+              @show-feed-item="showFeedItem"
             ></VChat>
           </div>
         </template>

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using DraftPuck.Application.Common.Exceptions;
 using DraftPuck.Application.Features.Auth;
+using DraftPuck.Application.Features.Games;
 using DraftPuck.Application.Features.Lobbies.Management;
 using DraftPuck.Application.Features.Lobbies.Messages;
 using DraftPuck.Application.Features.Users;
@@ -94,7 +95,7 @@ public class HardeningTests(DatabaseFixture fixture)
     private async Task SendAsync(string code, Guid userId, string message)
     {
         await using var db = fixture.CreateContext();
-        await new SendLobbyMessageCommandHandler(db, Substitute.For<IMediator>())
+        await new SendLobbyMessageCommandHandler(db, Substitute.For<IMediator>(), Substitute.For<IGameCache>())
             .Handle(new SendLobbyMessageCommand { Code = code, UserId = userId, Message = message }, default);
     }
 

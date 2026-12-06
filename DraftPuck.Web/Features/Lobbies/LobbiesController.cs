@@ -171,6 +171,7 @@ public class LobbiesController(IMediator mediator) : BaseController()
         {
             Id = request.Id,
             Message = request.Message,
+            Quote = request.Quote,
             Code = code,
             UserId = CurrentUserId
         };
