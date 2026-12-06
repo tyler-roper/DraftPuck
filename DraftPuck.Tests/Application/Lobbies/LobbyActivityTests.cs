@@ -248,6 +248,30 @@ public class LobbyActivityTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task AMessageKeepsTheIdItsDeviceChoseAndIsSavedOnce()
+    {
+        // The sending device shows the message straight away and knows it by this ID when the push comes back; the
+        // sender's other devices (a phone and a PC) add it like anyone else's.
+        var s = await SetupAsync();
+        var id = Guid.NewGuid();
+
+        async Task Send(Guid userId, string message)
+        {
+            await using var db = fixture.CreateContext();
+            await new SendLobbyMessageCommandHandler(db, _mediator).Handle(new SendLobbyMessageCommand { Id = id, Code = s.Code, UserId = userId, Message = message }, default);
+        }
+
+        await Send(s.Member.UserId, "Go team");
+        await Send(s.Member.UserId, "Go team"); // a retry
+        await Assert.ThrowsAsync<BadRequestException>(() => Send(s.Other.UserId, "Not yours"));
+
+        await using var check = fixture.CreateContext();
+        var saved = Assert.Single(await check.Messages.Where(m => m.LobbyMember.Lobby.JoinCode == s.Code).ToListAsync());
+        Assert.Equal((id, "Go team"), (saved.Id, saved.Message));
+        await _mediator.Received(1).Publish(Arg.Is<MessageSentNotification>(n => n.Data.Message.Id == id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task OnlyMembersSeeTheChatWhenViewingALobby()
     {
         var s = await SetupAsync();

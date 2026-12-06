@@ -161,6 +161,18 @@ describe('lobby store changes', () => {
     expect(store.chatMessages).toEqual([])
   })
 
+  it("sends a chat message with its own ID, so its push doesn't show it twice", async () => {
+    const store = setupMembers()
+    vi.mocked(LobbyService.sendMessage).mockResolvedValueOnce(undefined)
+
+    await store.sendMessage('hello')
+    const sent = vi.mocked(LobbyService.sendMessage).mock.lastCall![1]
+    expect(sent.id).toMatch(/^[0-9a-f-]{36}$/)
+
+    store.addMessageToStore({ ...sent, sent: new Date() })
+    expect(store.chatMessages.map((m) => m.message)).toEqual(['hello'])
+  })
+
   // A refetch that reads the lobby just after a message is saved can arrive before the message's push does.
   it('does not add a pushed message twice when a lobby refetch already brought it in', () => {
     const store = setupMembers()
