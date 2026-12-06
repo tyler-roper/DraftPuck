@@ -155,6 +155,18 @@ describe('useLobbyChat', () => {
     expect(chat.unreadMentionCount.value).toBe(1)
   })
 
+  it('counts a reply to one of your messages as a mention', () => {
+    const store = setup()
+    store.lobby!.members.find((m) => m.id === 'me')!.messages.push({ id: 'mine', lobbyMemberId: 'me', message: 'Oilers in 5', sent: new Date() })
+    const chat = useLobbyChat(() => false)
+
+    chat.onMessage({ ...message('other', 'Not a chance'), id: 'r1', quote: { messageId: 'mine' } })
+    chat.onMessage({ ...message('other', 'Look at this'), id: 'r2', quote: { lobbyEventId: 'e1' } })
+
+    expect(chat.unreadCount.value).toBe(2)
+    expect(chat.unreadMentionCount.value).toBe(1)
+  })
+
   it('shows a message you sent from another device (your phone, say), without counting it as unread', () => {
     // It used to be dropped as "already shown", which is only true on the device that sent it.
     const store = setup()

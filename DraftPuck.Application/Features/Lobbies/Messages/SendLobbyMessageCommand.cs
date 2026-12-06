@@ -11,8 +11,8 @@ public class SendLobbyMessageCommand : IRequest
 
     public string Message { get; set; } = null!;
 
-    /// <summary>A feed item from this lobby's feed to quote above the message (optional).</summary>
-    public QuotedFeedItemDto? Quote { get; set; }
+    /// <summary>An item from this lobby's feed, or a message in its chat, to quote above the message (optional).</summary>
+    public MessageQuoteDto? Quote { get; set; }
 
     public string Code { get; set; } = null!;
     public Guid UserId { get; set; }

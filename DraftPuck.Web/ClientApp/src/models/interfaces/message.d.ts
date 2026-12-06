@@ -3,13 +3,17 @@ interface Message {
   lobbyMemberId: string
   message: string
   sent: Date
-  /** The feed item the message quotes, if any. */
-  quote?: QuotedFeedItem | null
+  /** What the message quotes, if anything. */
+  quote?: MessageQuote | null
 }
 
-/** A feed item quoted in a chat message: a lobby event, or a game's play. The client draws it from its feed. */
-interface QuotedFeedItem {
+/**
+ * What a chat message quotes: an item from the feed (a lobby event, or a game's play) or another message (a reply).
+ * A reference: the client draws the quoted item from its own feed and chat.
+ */
+interface MessageQuote {
   lobbyEventId?: string | null
   gameId?: number | null
   playId?: number | null
+  messageId?: string | null
 }

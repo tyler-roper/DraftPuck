@@ -8,7 +8,7 @@ import { drinkAvatarMemberId, lobbyEventStyle } from '@/helpers/feedItemStyles'
 import { bannerStyle } from '@/helpers/calloutHelpers'
 import VIcon from '@/components/VIcon.vue'
 import { goalDrinks } from '@/helpers/feedHelpers'
-import { useSwipeAction } from '@/composables/useSwipeAction'
+import VSwipeRow from '@/components/VSwipeRow.vue'
 
 const props = defineProps<{
   item: FeedItem
@@ -20,11 +20,6 @@ const props = defineProps<{
 const emit = defineEmits<{ followLink: [goalKey: string]; quote: [] }>()
 
 const { lobby } = storeToRefs(useLobbyStore())
-
-const SWIPE_THRESHOLD = 64
-const swipe = useSwipeAction(() => emit('quote'), { threshold: SWIPE_THRESHOLD })
-const swipeHandlers = computed(() => (props.quotable ? swipe.handlers : {}))
-const { offset: swipeOffset, isSwiping, isArmed } = swipe
 
 const eventStyle = computed(() => (props.item.lobbyEvent ? lobbyEventStyle(props.item.lobbyEvent.lobbyEventType) : undefined))
 const callout = computed(() => (eventStyle.value?.tone === 'callout' ? bannerStyle(props.item.lobbyEvent!.lobbyEventType) : undefined))
@@ -64,28 +59,16 @@ const itemStyle = computed(() => ({
 </script>
 
 <template>
-  <!-- The row stays put and clips; the card inside slides left as it's swiped, uncovering the quote hint behind it. -->
-  <div
+  <!-- Swipe it left to quote it in chat: the card slides, the row stays put (and carries a callout's glow). -->
+  <VSwipeRow
     class="feed-row"
-    :class="{ glow: eventStyle?.tone === 'callout', quotable, swiping: isSwiping }"
+    :class="{ glow: eventStyle?.tone === 'callout' }"
     :style="itemStyle"
     :data-feed-key="item.key"
-    v-on="swipeHandlers"
+    :enabled="quotable"
+    @swipe="emit('quote')"
   >
-    <span
-      v-if="quotable"
-      class="swipe-hint"
-      :class="{ armed: isArmed }"
-      :style="{ opacity: Math.min(swipeOffset / SWIPE_THRESHOLD, 1) }"
-      aria-hidden="true"
-    >
-      <VIcon icon="quote-right" />
-    </span>
-    <div
-      class="feed-item"
-      :class="[`layout-${item.layout}`, eventStyle && `tone-${eventStyle.tone}`]"
-      :style="swipeOffset ? { transform: `translateX(-${swipeOffset}px)` } : undefined"
-    >
+    <div class="feed-item" :class="[`layout-${item.layout}`, eventStyle && `tone-${eventStyle.tone}`]">
       <div class="side">
         <img v-if="item.teams.length === 1" class="logo" :src="`/img/logos/${team.logo}`" :alt="team.abbreviation" />
         <span v-else-if="item.teams.length === 2" class="pair">
@@ -128,66 +111,25 @@ const itemStyle = computed(() => ({
         </button>
       </div>
     </div>
-  </div>
+  </VSwipeRow>
 </template>
 
 <style scoped lang="scss">
 @import '@/assets/scss/custom-colors.scss';
 
-// The row: clips the card as it slides (and as the feed collapses it), and holds the quote hint behind it.
+// The row (VSwipeRow) clips the card as it slides, and as the feed collapses it.
 .feed-row {
-  position: relative;
   border-radius: 12px;
-  overflow: hidden;
 }
 
 // Every item: a 64px column on the left (team block, logos, icon or avatar), then the title line, the text and a detail.
 .feed-item {
-  position: relative;
-  z-index: 1;
   display: flex;
   min-height: 64px;
   border-radius: 12px;
   overflow: hidden;
   color: map-get($custom-colors, 'stone-200');
   background: map-get($custom-colors, 'stone-850');
-  transition: transform 0.2s ease;
-}
-
-// Quotable rows scroll up and down but swipe sideways.
-.feed-row.quotable {
-  touch-action: pan-y;
-}
-
-// While swiping, the card follows the finger exactly; let go and it springs back.
-.feed-row.swiping .feed-item {
-  transition: none;
-}
-
-.swipe-hint {
-  position: absolute;
-  right: 18px;
-  top: 50%;
-  width: 34px;
-  height: 34px;
-  margin-top: -17px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-  color: map-get($custom-colors, 'stone-200');
-  background: map-get($custom-colors, 'stone-800');
-  transition:
-    background 0.15s ease,
-    color 0.15s ease,
-    transform 0.15s ease;
-}
-
-// Far enough: let go to quote.
-.swipe-hint.armed {
-  color: map-get($custom-colors, 'stone-900');
-  background: map-get($custom-colors, 'primary');
-  transform: scale(1.12);
 }
 
 // With a mouse: a quote button by the time, shown on hover (or keyboard focus). Phones swipe instead.

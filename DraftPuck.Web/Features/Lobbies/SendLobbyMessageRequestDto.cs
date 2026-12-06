@@ -10,5 +10,5 @@ public class SendLobbyMessageRequestDto
     public string Message { get; set; } = null!;
 
     /// <summary>A feed item to quote above the message (optional).</summary>
-    public QuotedFeedItemDto? Quote { get; set; }
+    public MessageQuoteDto? Quote { get; set; }
 }

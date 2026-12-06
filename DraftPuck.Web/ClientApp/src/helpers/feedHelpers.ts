@@ -39,14 +39,14 @@ export function goalKeyFor(item: FeedItem): string | undefined {
 }
 
 /** How a chat message quotes this item: by its lobby event, or by its game and play. */
-export function quoteOf(item: FeedItem): QuotedFeedItem | undefined {
+export function quoteOf(item: FeedItem): MessageQuote | undefined {
   if (item.lobbyEvent) return { lobbyEventId: item.lobbyEvent.id }
   if (item.gameId != null && item.playId != null) return { gameId: item.gameId, playId: item.playId }
   return undefined
 }
 
 /** The feed key of a quoted item, to find it in the feed (where it may no longer be, e.g. a goal called back). */
-export function quotedFeedKey(quote: QuotedFeedItem): string | undefined {
+export function quotedFeedKey(quote: MessageQuote): string | undefined {
   if (quote.lobbyEventId) return FeedItem.eventKey(quote.lobbyEventId)
   if (quote.gameId != null && quote.playId != null) return FeedItem.playKey(quote.gameId, quote.playId)
   return undefined

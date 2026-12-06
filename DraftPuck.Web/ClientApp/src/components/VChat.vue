@@ -8,9 +8,11 @@ import type SystemMessageViewModel from '@/models/systemMessageViewModel'
 import VMentionSuggest from '@/components/VMentionSuggest.vue'
 import { escapeHtml } from '@/helpers/htmlHelpers'
 import { applyMention, findMentionQuery, matchMentions, mentionRegExp, type MentionQuery } from '@/helpers/chatHelpers'
-import { quoteOf, quotedFeedKey } from '@/helpers/feedHelpers'
+import { feedQuoteCard, isReplyTo, messageQuoteCard, quoteForDraft, quoteTarget, type DraftQuote, type QuoteCard } from '@/helpers/chatQuotes'
 import type FeedItem from '@/models/feedItem'
-import VFeedQuote from '@/components/VFeedQuote.vue'
+import VQuoteCard from '@/components/VQuoteCard.vue'
+import VSwipeRow from '@/components/VSwipeRow.vue'
+import VIcon from '@/components/VIcon.vue'
 
 //const
 const SECONDS_BETWEEN_MESSAGES = 3
@@ -28,8 +30,8 @@ const props = withDefaults(
   }
 )
 
-/** The feed item the message being written quotes. */
-const quote = defineModel<FeedItem>('quote')
+/** What the message being written quotes: a feed item (set from the feed), or a message it replies to. */
+const quote = defineModel<DraftQuote>('quote')
 
 //emitters
 const emit = defineEmits<{
@@ -38,10 +40,62 @@ const emit = defineEmits<{
   showFeedItem: [key: string]
 }>()
 
-/** A message's quoted item, from the feed as it is now; undefined if it's gone from the feed. */
-function quotedItem(quoted: QuotedFeedItem) {
-  const key = quotedFeedKey(quoted)
-  return key ? props.feedItems.get(key) : undefined
+const MISSING_FROM_FEED = 'No longer in the feed'
+const MISSING_FROM_CHAT = 'That message is gone'
+
+/** Every member's messages by ID, to draw replies from. */
+const messagesById = computed(
+  () =>
+    new Map(props.messages.flatMap((m) => (!m.isSystem && (m as MessageViewModel).id ? [[(m as MessageViewModel).id!, m as MessageViewModel]] : [])))
+)
+
+/** What a message's quote shows, from the feed and chat as they are now; undefined if what it quoted is gone. */
+function quoteCardFor(quoted: MessageQuote): QuoteCard | undefined {
+  const target = quoteTarget(quoted)
+  if (!target) return undefined
+  if ('messageId' in target) {
+    const original = messagesById.value.get(target.messageId)
+    return original ? messageQuoteCard(original, currentUserId.value) : undefined
+  }
+  const item = props.feedItems.get(target.feedKey)
+  return item ? feedQuoteCard(item) : undefined
+}
+
+/** Tapping a quote: a message scrolls the chat to it, a feed item shows it in the feed. */
+function openQuote(quoted: MessageQuote) {
+  const target = quoteTarget(quoted)
+  if (!target) return
+  if ('messageId' in target) revealMessage(target.messageId)
+  else emit('showFeedItem', target.feedKey)
+}
+
+/** The chat box's quote card: the item, or "Replying to Sam". */
+const draftCard = computed(() => {
+  if (!quote.value) return undefined
+  return quote.value.feedItem ? feedQuoteCard(quote.value.feedItem) : messageQuoteCard(quote.value.message, currentUserId.value, true)
+})
+
+/** Starts a reply to a message (swiped, or its reply button). */
+async function replyTo(message: MessageViewModel) {
+  quote.value = { message }
+  await focusInput()
+}
+
+/** Whether a message is a reply to you: it gets the mention highlight. */
+function repliesToMe(message: MessageViewModel | SystemMessageViewModel) {
+  const me = lobby.value?.members.find((m) => m.userId === currentUserId.value)
+  return !message.isSystem && !!me && isReplyTo(message as MessageViewModel, me)
+}
+
+/** Scrolls to a message (a quoted one, tapped) and flashes it. */
+function revealMessage(messageId: string) {
+  const row = messagesContainer.value?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(messageId)}"]`)
+  if (!row) return
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  row.classList.remove('flash')
+  void row.offsetWidth // restart the animation if it's still running
+  row.classList.add('flash')
+  window.setTimeout(() => row.classList.remove('flash'), 1600)
 }
 
 //data
@@ -192,7 +246,7 @@ async function sendMessage(e: Event, isSystem: boolean = false) {
 
   try {
     if (!isCommand) {
-      await storeSendMessage(originalMessage.trim(), originalQuote ? quoteOf(originalQuote) : undefined)
+      await storeSendMessage(originalMessage.trim(), originalQuote ? quoteForDraft(originalQuote) : undefined)
       lastSentMessage.value = new Date()
     }
     error.value = ''
@@ -272,25 +326,46 @@ defineExpose({ focus, focusInput })
       </div>
     </div>
     <div ref="messagesContainer" class="flex-grow-1 flex-shrink-1 overflow-auto">
-      <div class="message" v-for="(message, idx) in messages" :key="idx" :class="{ 'is-current-member': isCurrentMember(message) }">
-        <span class="text-nowrap">
-          <span class="time small">{{ formatAsTime(message.sent) }}</span>
-          <span class="name fw-bold ms-2" v-if="!message.isSystem">{{ (message as MessageViewModel).lobbyMemberName }}:</span>
-        </span>
-        <VFeedQuote
-          v-if="!message.isSystem && (message as MessageViewModel).quote"
-          class="message-quote"
-          :item="quotedItem((message as MessageViewModel).quote!)"
-          @open="emit('showFeedItem', quotedFeedKey((message as MessageViewModel).quote!)!)"
-        />
-        <span
-          v-if="!message.isSystem"
-          class="text-break"
-          :class="{ 'ms-2': !(message as MessageViewModel).quote }"
-          v-html="highlightMentions(message.message)"
-        ></span>
-        <pre v-if="message.isSystem" class="text-break mb-0">{{ message.message }}</pre>
-      </div>
+      <!-- Swipe a message left (or use its reply button) to reply to it. -->
+      <VSwipeRow
+        v-for="(message, idx) in messages"
+        :key="(message as MessageViewModel).id ?? `system-${idx}`"
+        :enabled="!message.isSystem && !!(message as MessageViewModel).id"
+        :data-message-id="(message as MessageViewModel).id"
+        @swipe="replyTo(message as MessageViewModel)"
+      >
+        <div class="message" :class="{ 'is-current-member': isCurrentMember(message), 'replies-to-me': repliesToMe(message) }">
+          <span class="text-nowrap">
+            <span class="time small">{{ formatAsTime(message.sent) }}</span>
+            <span class="name fw-bold ms-2" v-if="!message.isSystem">{{ (message as MessageViewModel).lobbyMemberName }}:</span>
+          </span>
+          <button
+            v-if="!message.isSystem && (message as MessageViewModel).id"
+            type="button"
+            class="reply-button"
+            title="Reply"
+            aria-label="Reply"
+            @click="replyTo(message as MessageViewModel)"
+          >
+            <VIcon icon="quote-right" />
+          </button>
+          <VQuoteCard
+            v-if="!message.isSystem && (message as MessageViewModel).quote"
+            class="message-quote"
+            :card="quoteCardFor((message as MessageViewModel).quote!)"
+            :missing="(message as MessageViewModel).quote!.messageId ? MISSING_FROM_CHAT : MISSING_FROM_FEED"
+            :open-label="(message as MessageViewModel).quote!.messageId ? 'Show the message' : 'Show in the feed'"
+            @open="openQuote((message as MessageViewModel).quote!)"
+          />
+          <span
+            v-if="!message.isSystem"
+            class="text-break"
+            :class="{ 'ms-2': !(message as MessageViewModel).quote }"
+            v-html="highlightMentions(message.message)"
+          ></span>
+          <pre v-if="message.isSystem" class="text-break mb-0">{{ message.message }}</pre>
+        </div>
+      </VSwipeRow>
     </div>
     <form @submit="sendMessage" class="chat-form position-relative">
       <a role="button" v-if="!isLockedToBottom" class="d-block lock-to-bottom btn btn-stone-900" @click="scrollToBottom"
@@ -304,12 +379,20 @@ defineExpose({ focus, focusInput })
         @pick="pickMention"
         @hover="(i) => (mentionIndex = i)"
       />
-      <VFeedQuote v-if="quote" class="composer-quote" :item="quote" removable @remove="quote = undefined" @open="emit('showFeedItem', quote.key)" />
+      <VQuoteCard
+        v-if="quote"
+        class="composer-quote"
+        :card="draftCard"
+        :missing="quote.feedItem ? MISSING_FROM_FEED : MISSING_FROM_CHAT"
+        removable
+        @remove="quote = undefined"
+        @open="quote.feedItem ? emit('showFeedItem', quote.feedItem.key) : revealMessage(quote.message.id!)"
+      />
       <textarea
         v-model="message"
         maxlength="500"
         ref="messageInput"
-        :placeholder="quote ? 'Say something about it' : 'Send a message'"
+        :placeholder="quote?.feedItem ? 'Say something about it' : quote ? 'Reply' : 'Send a message'"
         role="combobox"
         aria-autocomplete="list"
         :aria-expanded="isMentionOpen"
@@ -359,6 +442,62 @@ defineExpose({ focus, focusInput })
 
 .message.is-current-member .name {
   color: #60a5fa;
+}
+
+// Opaque, so the swipe's quote icon behind it only shows once it slides.
+.message {
+  position: relative;
+  background: #13100e;
+}
+
+// A reply to one of your messages: highlighted like a mention of you.
+.message.replies-to-me {
+  border-left-color: #ffb100;
+  background: color-mix(in srgb, #ffb100 7%, #13100e);
+}
+
+// Jumped to from a reply's quote: a brief amber glow.
+.flash .message {
+  animation: flash 1.6s ease;
+}
+
+@keyframes flash {
+  0%,
+  60% {
+    background: color-mix(in srgb, #ffb100 22%, #13100e);
+  }
+}
+
+// With a mouse: a reply button at the end of the message, shown on hover (or keyboard focus). Phones swipe instead.
+.reply-button {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1;
+  color: map-get($custom-colors, 'stone-400');
+  background: map-get($custom-colors, 'stone-850');
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.message:hover .reply-button,
+.reply-button:focus-visible {
+  opacity: 1;
+}
+
+.reply-button:hover {
+  color: white;
+  background: map-get($custom-colors, 'stone-700');
+}
+
+@media (hover: none) {
+  .reply-button {
+    display: none;
+  }
 }
 
 // A quote sits on its own line between the name and the message.

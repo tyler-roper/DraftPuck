@@ -557,6 +557,9 @@ namespace DraftPuck.Infrastructure.Migrations
                     b.Property<Guid?>("QuotedLobbyEventId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("QuotedMessageId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int?>("QuotedPlayId")
                         .HasColumnType("int");
 

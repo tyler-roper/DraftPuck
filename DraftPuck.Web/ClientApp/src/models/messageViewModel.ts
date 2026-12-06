@@ -5,8 +5,8 @@ export default class MessageViewModel {
   lobbyMemberUserId: string
   message: string
   sent: Date
-  /** The feed item the message quotes, if any. */
-  quote?: QuotedFeedItem
+  /** What the message quotes, if anything. */
+  quote?: MessageQuote
   isSystem: boolean = false
 
   constructor(lobbyMember: LobbyMember, message: Message) {

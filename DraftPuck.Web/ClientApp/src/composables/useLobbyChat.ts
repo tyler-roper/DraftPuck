@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { useLobbyStore } from '@/stores/lobby'
 import { parseAllDates } from '@/helpers/dateHelpers'
 import { mentionsMember } from '@/helpers/chatHelpers'
+import { isReplyTo } from '@/helpers/chatQuotes'
 
 /**
  * Incoming chat messages, and the unread and mention counts shown on the chat tab while the chat isn't open.
@@ -24,7 +25,8 @@ export function useLobbyChat(isChatOpen: () => boolean) {
 
     if (isChatOpen() || message.lobbyMemberId === me?.id) return
     unreadCount.value++
-    if (me && mentionsMember(message.message, me.name)) unreadMentionCount.value++
+    // A reply to one of your messages is a mention too.
+    if (me && (mentionsMember(message.message, me.name) || isReplyTo(message, me))) unreadMentionCount.value++
   }
 
   function markRead() {
