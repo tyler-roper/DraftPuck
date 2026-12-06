@@ -35,6 +35,7 @@ interface FeedItemInit {
   teams?: FeedTeam[]
   playId?: number
   scorer?: string
+  playerId?: number
   lobbyEvent?: LobbyEvent
 }
 
@@ -67,6 +68,8 @@ export default class FeedItem {
   playId: number | undefined
   /** A goal's scorer (last name), for links back to it ("McDavid's goal"). */
   scorer: string | undefined
+  /** The play's main player (a goal's scorer, a penalty's taker), for game events. */
+  playerId: number | undefined
   /** The lobby event behind the item, for lobby events. */
   lobbyEvent: LobbyEvent | undefined
 
@@ -83,6 +86,7 @@ export default class FeedItem {
     this.teams = init.teams ?? []
     this.playId = init.playId
     this.scorer = init.scorer
+    this.playerId = init.playerId
     this.lobbyEvent = init.lobbyEvent
   }
 
@@ -127,7 +131,8 @@ export default class FeedItem {
       type: FeedItemType.GameEvent,
       subType: play.type,
       time: play.dateTime,
-      playId: play.id
+      playId: play.id,
+      playerId: play.primaryPlayerId ?? undefined
     }
 
     switch (play.type) {

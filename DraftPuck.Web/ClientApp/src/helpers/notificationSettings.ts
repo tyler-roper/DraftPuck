@@ -1,4 +1,5 @@
 import NotificationPreference from '@/enums/notificationPreference'
+import type { ChoiceOption, ChoiceSetting } from '@/models/choiceSetting'
 
 /** The settings that can differ per lobby. */
 export type LobbyNotificationKey =
@@ -11,23 +12,11 @@ export type NotificationKey =
 export type LobbyNotificationPreferences = Record<LobbyNotificationKey, NotificationPreference>
 export type NotificationPreferences = Record<NotificationKey, NotificationPreference>
 
-export interface NotificationOption {
-  value: NotificationPreference
-  /** One short word for the switch: "Off", "Mine", "All". */
-  label: string
-  /** What the player will hear about with this choice, shown under the setting's title. */
-  summary: string
-}
+/** A choice for a notification setting; its summary says what the player will hear about with it. */
+export type NotificationOption = ChoiceOption<NotificationPreference>
+export type NotificationSetting = ChoiceSetting<NotificationPreference, NotificationKey>
 
-export interface NotificationSetting {
-  key: NotificationKey
-  /** A uicons name (solid rounded). */
-  icon: string
-  title: string
-  options: NotificationOption[]
-}
-
-const off: NotificationOption = { value: NotificationPreference.None, label: 'Off', summary: "You won't be notified." }
+const off: NotificationOption = { value: NotificationPreference.None, label: 'Off', summary: "You won't be notified.", off: true }
 const on = (summary: string): NotificationOption => ({ value: NotificationPreference.All, label: 'On', summary })
 
 /** Each setting's title and choices, in display order. */
