@@ -14,7 +14,7 @@ const now = new Date('2026-11-22T20:00:00Z')
 const opened = new Date('2026-11-22T19:30:00Z')
 
 function player(id: number, position = 'C'): Player {
-  return { id, position } as Player
+  return { id, position, isPickable: position.toLowerCase() !== 'g' } as Player
 }
 
 function game(id: number, extra: Partial<Game> = {}): Game {
@@ -89,7 +89,7 @@ describe('nextPicksCountdown', () => {
 })
 
 describe('skatersForPicking', () => {
-  it("leaves out goalies and lists the member's picks first", () => {
+  it("leaves out players the server says can't be picked (goalies) and lists the member's picks first", () => {
     const team = { id: 1, roster: [player(1), player(2, 'G'), player(3), player(4, 'g')] } as GameTeam
     const me = member([{ playerId: 3 } as LobbyMemberPick])
 

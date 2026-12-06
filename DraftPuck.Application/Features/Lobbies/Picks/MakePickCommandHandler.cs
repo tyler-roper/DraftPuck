@@ -74,6 +74,10 @@ public class MakePickCommandHandler(IDbContext dbContext, IMapper mapper, IMedia
         if (!isPlayerOnTeam)
             throw new BadRequestException("This player is not on that team's roster.");
 
+        var rosterEntry = (request.TeamId == game.HomeTeam.Id ? game.HomeTeam : game.AwayTeam).Roster.FirstOrDefault(p => p.Id == request.PlayerId);
+        if (rosterEntry is { IsPickable: false })
+            throw new BadRequestException("Goalies can't be picked.");
+
         if (game.IsPickingClosed)
             throw new BadRequestException("Picking has closed for this game.");
 
