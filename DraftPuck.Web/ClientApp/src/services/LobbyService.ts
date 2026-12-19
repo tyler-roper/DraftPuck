@@ -31,6 +31,11 @@ class LobbyService {
     return this._http.get('', code)
   }
 
+  /** A live lobby, its chat and its feed, for a screen watching it without playing (the TV page). */
+  public async watchLobby(code: string): Promise<WatchedLobby> {
+    return this._http.get(code, 'watch')
+  }
+
   /** The lobby's end-of-night awards. */
   public async getRecap(code: string): Promise<LobbyRecap> {
     return this._http.get(code, 'recap')

@@ -14,7 +14,9 @@ public class CreateLobbyCommandHandler(IDbContext dbContext, IMapper mapper, IMe
         var lobby = new LobbyEntity
         {
             Id = newLobbyId,
-            JoinCode = await RandomString(4),
+            JoinCode = request.JoinCode is { Length: > 0 } chosen
+                ? await LobbyJoinCodes.ChooseAsync(dbContext, request.CreatorUserId, chosen, ct)
+                : await LobbyJoinCodes.NewAsync(dbContext, ct),
             CreatedBy = request.CreatorUserId,
             PicksPerTeam = request.PicksPerTeam,
             IsBotAutoPickingEnabled = request.IsBotAutoPickingEnabled,
@@ -71,18 +73,5 @@ public class CreateLobbyCommandHandler(IDbContext dbContext, IMapper mapper, IMe
             await mediator.Publish(new UserJoinedLobbyNotification(payload), ct);
 
         return mapper.Map<LobbyDto>(lobby);
-    }
-
-    private async Task<string> RandomString(int length)
-    {
-        const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        string result;
-        do
-        {
-            result = new string(Enumerable.Repeat(chars, length)
-                .Select(s => s[Random.Shared.Next(s.Length)]).ToArray());
-        } while (await dbContext.Lobbies.AnyAsync(l => l.JoinCode == result));
-
-        return result;
     }
 }

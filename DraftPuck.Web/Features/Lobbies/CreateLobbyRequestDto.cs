@@ -9,4 +9,6 @@ public class CreateLobbyRequestDto
     public bool IsBotAutoPickingEnabled { get; set; } = false;
     public List<BotDto> Bots { get; set; } = [];
     public List<int> GameIds { get; set; } = [];
+    /// <summary>Admins only: the lobby's code, instead of a random one.</summary>
+    public string? JoinCode { get; set; }
 }
