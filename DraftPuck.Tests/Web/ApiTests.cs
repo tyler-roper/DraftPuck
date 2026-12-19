@@ -184,4 +184,40 @@ public class ApiTests(ApiFactory factory)
         var error = await Assert.ThrowsAsync<HubException>(() => outsider.InvokeAsync("JoinLobby", code));
         Assert.Contains("not a member", error.Message);
     }
+
+    [Fact]
+    public async Task HubLetsAnyoneWithTheCodeWatchALiveLobby()
+    {
+        var (_, _, host) = await NewGuestAsync();
+        var (watcherJwt, _, watcherClient) = await NewGuestAsync();
+        var code = await CreateLobbyAsync(host);
+
+        await using var watcher = factory.HubConnection(watcherJwt);
+        await watcher.StartAsync();
+        await watcher.InvokeAsync("WatchLobby", code);
+        Assert.Equal(HttpStatusCode.OK, (await watcherClient.GetAsync($"/api/lobbies/{code}/watch")).StatusCode);
+
+        // Watching isn't joining: the lobby still has only its host.
+        var lobby = await watcherClient.GetFromJsonAsync<JsonElement>($"/api/lobbies/{code}");
+        Assert.Equal(1, lobby.GetProperty("members").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task HubWontWatchALobbyThatIsntLive()
+    {
+        var (watcherJwt, _, _) = await NewGuestAsync();
+        string code;
+        await using (var db = factory.CreateDbContext())
+        {
+            var (lobby, _) = new Seed(db).Lobby([Seed.NewGameId()], isActive: false);
+            await db.SaveChangesAsync();
+            code = lobby.JoinCode;
+        }
+
+        await using var watcher = factory.HubConnection(watcherJwt);
+        await watcher.StartAsync();
+        var ended = await Assert.ThrowsAsync<HubException>(() => watcher.InvokeAsync("WatchLobby", code));
+        Assert.Contains("isn't live", ended.Message);
+        await Assert.ThrowsAsync<HubException>(() => watcher.InvokeAsync("WatchLobby", "ZZZZ0"));
+    }
 }

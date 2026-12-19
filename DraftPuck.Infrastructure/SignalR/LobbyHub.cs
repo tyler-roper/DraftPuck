@@ -22,6 +22,21 @@ public class LobbyHub(IDbContext dbContext, ILogger<LobbyHub> logger) : Hub
         logger.LogDebug("User {userId} joined lobby group {lobbyCode}.", userId, lobbyCode);
     }
 
+    /// <summary>
+    /// Subscribes a screen watching a live lobby without playing in it (the TV page) to the lobby's pushes. Anyone with
+    /// the join code can watch, as anyone with it can join.
+    /// </summary>
+    public async Task WatchLobby(string lobbyCode)
+    {
+        var isLive = await dbContext.Lobbies.AnyAsync(l => l.JoinCode == lobbyCode && l.IsActive, Context.ConnectionAborted);
+
+        if (!isLive)
+            throw new HubException("This lobby isn't live.");
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, lobbyCode);
+        logger.LogDebug("Connection {connectionId} is watching lobby {lobbyCode}.", Context.ConnectionId, lobbyCode);
+    }
+
     public override Task OnDisconnectedAsync(Exception? exception)
     {
         logger.LogDebug("Connection {connectionId} disconnected. (Reason: {reason})", Context.ConnectionId, exception?.Message ?? "None");

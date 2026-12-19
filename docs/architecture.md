@@ -75,6 +75,14 @@ On the client, `useLobbyConnection` owns the connection: retries, auto-reconnect
 while the tab is hidden. After every (re)connect, and every 5 minutes as a safety net for lost pushes, the page
 refetches everything (`resync`). Games carry an `UpdatedUtc` stamp so an older copy never overwrites a newer one.
 
+**The TV page** (`/lobby/<code>/tv`, or `/tv` to type a code) puts a lobby up for the room. It *watches* rather than
+joins: anyone with the join code can watch a live lobby (`WatchLobby` on the hub, `GET api/lobbies/{code}/watch` for
+the lobby with its chat and feed), the same way anyone with the code can join it. It's built to run unattended all
+night (`useLobbyWatch`): on top of the connection's own retries, overlapping lobby refetches merge into one
+(`coalesced`), the screen is kept awake (`useWakeLock`), and a page that hasn't synced for 16 minutes reloads itself
+once the server answers (`useStuckPageReload`). When the lobby ends it moves to the lobby's results. What deserves a
+full-screen takeover or a banner is decided in `helpers/tvHelpers.ts` (`celebrationFor`).
+
 ## Domain rules worth knowing
 
 - **Picking** opens 30 minutes before puck drop and stays open until the game is final. The rules are defined once,

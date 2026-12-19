@@ -16,7 +16,7 @@ public class LobbyDto
 
     /// <summary>
     /// Members who are no longer in the lobby, by name only: feed events still mention them. Set by
-    /// <see cref="Management.GetLobbyByCodeQueryHandler"/>.
+    /// <see cref="LobbyReader"/>.
     /// </summary>
     public List<FormerLobbyMemberDto> FormerMembers { get; set; } = [];
 

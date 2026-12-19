@@ -97,8 +97,22 @@ const router = createRouter({
           name: 'LobbyReview',
           props: true,
           component: () => import('@/views/lobby/LobbyReviewView.vue')
+        },
+        {
+          // The lobby on a TV for the room: watched, not joined.
+          path: 'tv',
+          name: 'LobbyTv',
+          component: () => import('@/views/lobby/LobbyTvView.vue'),
+          meta: { title: `DRAFTPUCK TV (Lobby: {{joinCode}})` }
         }
       ]
+    },
+    {
+      // Where a TV goes to put a lobby up: type the code with the remote.
+      path: '/tv',
+      name: 'Tv',
+      component: () => import('@/views/TvView.vue'),
+      meta: { title: 'DRAFTPUCK TV' }
     },
     {
       path: '/account',

@@ -18,6 +18,8 @@ export type HubEventHandler = (...args: any[]) => void
 
 export interface LobbyConnectionOptions {
   joinCode: string
+  /** Watch the lobby without being in it (the TV page), rather than join its group as a member. */
+  isWatching?: boolean
   /** Hub events to listen for, by name. */
   handlers: Record<string, HubEventHandler>
   /**
@@ -74,10 +76,11 @@ export function useLobbyConnection(options: LobbyConnectionOptions) {
     const joined = await connect()
     // Stopped while connecting (the component went away): don't load data or schedule resyncs for it.
     if (!isActive) return
-    if (!joined) await options.resync()
 
+    // Scheduled before the resync below, which can fail: the safety net matters most when the page couldn't load.
     window.clearInterval(resyncTimer)
     resyncTimer = window.setInterval(() => safeResync(), RESYNC_INTERVAL_MS)
+    if (!joined) await options.resync()
   }
 
   /** Replaces any existing connection. Returns whether the first attempt joined the group (and resynced). */
@@ -142,8 +145,9 @@ export function useLobbyConnection(options: LobbyConnectionOptions) {
   }
 
   async function joinAndSync(next: SignalR.HubConnection) {
-    await next.invoke('JoinLobby', options.joinCode)
-    log(`Hub connection "Join Lobby" invoked. (State: ${next.state})`, 2)
+    const method = options.isWatching ? 'WatchLobby' : 'JoinLobby'
+    await next.invoke(method, options.joinCode)
+    log(`Hub connection "${method}" invoked. (State: ${next.state})`, 2)
     await options.resync()
   }
 
