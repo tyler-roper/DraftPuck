@@ -133,7 +133,7 @@ const drops = rainDrops(c.value.isTakeover ? 46 : 24)
 .takeover.christmas .card {
   border: 0.55em solid transparent;
   background:
-    linear-gradient(rgba(10, 10, 10, 0.75), rgba(10, 10, 10, 0.75)) padding-box,
+    linear-gradient(#1c1414, #1c1414) padding-box,
     repeating-linear-gradient(45deg, #fff 0 0.9em, #d42426 0.9em 1.8em) border-box;
 }
 
