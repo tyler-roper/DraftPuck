@@ -4,10 +4,14 @@ import { formatGameClock } from '@/helpers/gameHelpers'
 import { isCriticalMoment, powerPlayLabel } from '@/helpers/scoreboard'
 import { lightTeamLogoUrl } from '@/helpers/teamLogos'
 
-/** The lobby's games across the TV page: logos, scores and clocks. A score that changes pops. */
+/**
+ * The lobby's games across the TV page, one line each ("BOS 1 – 2 NJD") with the clock under it. Cards wrap onto
+ * another line when there are more games than fit. A score that changes pops.
+ */
 defineProps<{ games: Game[] }>()
 
 const isLive = (game: Game) => game.gameState === GameState.Live
+const hasStarted = (game: Game) => game.gameState !== GameState.Upcoming
 const hasAdvantage = (game: Game, team: GameTeam) =>
   isLive(game) && game.homeTeam.strength !== game.awayTeam.strength && team.strength === Math.max(game.homeTeam.strength, game.awayTeam.strength)
 </script>
@@ -20,11 +24,25 @@ const hasAdvantage = (game: Game, team: GameTeam) =>
       class="game"
       :class="{ live: isLive(game), final: game.gameState === GameState.Final, critical: isCriticalMoment(game) }"
     >
-      <div v-for="team in [game.awayTeam, game.homeTeam]" :key="team.id" class="team">
-        <img :src="lightTeamLogoUrl(team)" :alt="team.abbreviation" />
-        <span class="abbr">{{ team.abbreviation }}</span>
-        <span v-if="hasAdvantage(game, team)" class="pp">{{ powerPlayLabel(game) }}</span>
-        <span v-if="game.gameState !== GameState.Upcoming" :key="team.score" class="score">{{ team.score }}</span>
+      <div class="line">
+        <span class="team away">
+          <img :src="lightTeamLogoUrl(game.awayTeam)" :alt="game.awayTeam.abbreviation" />
+          <span class="abbr">{{ game.awayTeam.abbreviation }}</span>
+          <span v-if="hasAdvantage(game, game.awayTeam)" class="pp">{{ powerPlayLabel(game) }}</span>
+        </span>
+        <span class="result">
+          <template v-if="hasStarted(game)">
+            <span :key="game.awayTeam.score" class="score">{{ game.awayTeam.score }}</span>
+            <span class="dash">–</span>
+            <span :key="game.homeTeam.score" class="score">{{ game.homeTeam.score }}</span>
+          </template>
+          <span v-else class="at">@</span>
+        </span>
+        <span class="team home">
+          <span v-if="hasAdvantage(game, game.homeTeam)" class="pp">{{ powerPlayLabel(game) }}</span>
+          <span class="abbr">{{ game.homeTeam.abbreviation }}</span>
+          <img :src="lightTeamLogoUrl(game.homeTeam)" :alt="game.homeTeam.abbreviation" />
+        </span>
       </div>
       <div class="clock">
         <span v-if="isLive(game)" class="dot"></span>
@@ -39,15 +57,14 @@ const hasAdvantage = (game: Game, team: GameTeam) =>
 
 .tv-scores {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6em;
   padding: 0 1.2em;
-  overflow: hidden;
 }
 
 .game {
-  flex: 0 1 13em;
-  min-width: 9em;
-  padding: 0.45em 0.7em;
+  flex: none;
+  padding: 0.4em 0.9em 0.35em;
   border-radius: 0.6em;
   background: rgba(28, 25, 23, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -65,13 +82,20 @@ const hasAdvantage = (game: Game, team: GameTeam) =>
   opacity: 0.65;
 }
 
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font-weight: 800;
+  font-size: 1.15em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
 .team {
   display: flex;
   align-items: center;
-  gap: 0.4em;
-  font-weight: 800;
-  font-size: 1.1em;
-  line-height: 1.5;
+  gap: 0.35em;
 }
 
 .team img {
@@ -84,6 +108,19 @@ const hasAdvantage = (game: Game, team: GameTeam) =>
   letter-spacing: 0.05em;
 }
 
+.result {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 1.15em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash,
+.at {
+  color: map-get($custom-colors, 'stone-500');
+}
+
 .pp {
   padding: 0 0.35em;
   border-radius: 0.3em;
@@ -94,21 +131,20 @@ const hasAdvantage = (game: Game, team: GameTeam) =>
 }
 
 .score {
-  margin-left: auto;
-  font-size: 1.15em;
-  font-variant-numeric: tabular-nums;
+  display: inline-block;
   animation: pop 0.9s ease-out;
 }
 
 .clock {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35em;
-  margin-top: 0.15em;
   font-size: 0.8em;
   font-weight: 700;
   color: map-get($custom-colors, 'stone-400');
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .live .clock {

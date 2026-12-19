@@ -10,7 +10,10 @@ import { feedQuoteCard, messageQuoteCard, quoteTarget, type QuoteCard } from '@/
 /** How many of the latest messages the TV keeps on the page. */
 const SHOWN = 40
 
-/** The lobby's chat on the TV, read-only, newest at the bottom. New messages pop in. */
+/**
+ * The lobby's chat on the TV, read-only: from the top of the panel down, newest last. Once the panel is full it scrolls to
+ * keep the newest in view. New messages pop in.
+ */
 const props = defineProps<{
   messages: (MessageViewModel | SystemMessageViewModel)[]
   /** The feed, by key: quotes in messages are drawn from it. */
@@ -80,11 +83,6 @@ watch(
   min-height: 0;
 }
 
-// Pushes the messages to the bottom while there are few of them.
-.list > :first-child {
-  margin-top: auto;
-}
-
 .message {
   flex: none;
   padding: 0.45em 0.7em;
@@ -123,7 +121,7 @@ watch(
 }
 
 .empty {
-  margin: auto 1em 1em;
+  margin: 1em;
   color: map-get($custom-colors, 'stone-400');
   text-align: center;
 }

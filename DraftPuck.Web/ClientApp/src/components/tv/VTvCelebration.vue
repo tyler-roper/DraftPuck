@@ -187,22 +187,27 @@ const drops = rainDrops(c.value.isTakeover ? 46 : 24)
   display: none;
 }
 
-// --- Banner: across the top ---
+// --- Banner: over the upper part of the screen, the page dimmed behind it ---
 
 .banner {
-  top: 2.6em;
-  left: 50%;
-  width: min(70em, 92vw);
-  transform: translateX(-50%);
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  // Low enough to sit over the panels, so it's plainly on top of everything.
+  padding-top: 22vh;
+  background: rgba(0, 0, 0, 0.5);
   animation:
-    banner-in 0.5s cubic-bezier(0.2, 1.3, 0.4, 1),
+    takeover-in 0.3s ease-out,
     fade-out 0.5s ease-in calc(var(--duration) - 0.5s) forwards;
 }
 
 .banner .card {
   position: relative;
   z-index: 2;
+  width: min(70em, 92vw);
   overflow: hidden;
+  animation: banner-in 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both;
   padding: 0.8em 1.4em 1em;
   border-radius: 1em;
   background: linear-gradient(120deg, color-mix(in srgb, var(--color) 90%, black), color-mix(in srgb, var(--color) 55%, black));
@@ -211,9 +216,12 @@ const drops = rainDrops(c.value.isTakeover ? 46 : 24)
     0 0 1.5em color-mix(in srgb, var(--color) 60%, transparent);
 }
 
+// A candy-cane frame all the way round, following the rounded corners (border-image would square them off).
 .banner.christmas .card {
-  border-bottom: 0.4em solid transparent;
-  border-image: repeating-linear-gradient(90deg, #fff 0 1em, #d42426 1em 2em) 1;
+  border: 0.4em solid transparent;
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--color) 90%, black), color-mix(in srgb, var(--color) 55%, black)) padding-box,
+    repeating-linear-gradient(45deg, #fff 0 0.8em, #d42426 0.8em 1.6em) border-box;
 }
 
 .banner .title {
@@ -240,15 +248,6 @@ const drops = rainDrops(c.value.isTakeover ? 46 : 24)
 .banner .detail {
   font-size: 1.1em;
   opacity: 0.85;
-}
-
-.banner .rain {
-  // Behind the banner, falling over the page.
-  position: fixed;
-  top: 0;
-  left: -50vw;
-  width: 200vw;
-  height: 100vh;
 }
 
 // --- Shared ---
@@ -334,7 +333,7 @@ const drops = rainDrops(c.value.isTakeover ? 46 : 24)
 
 @keyframes banner-in {
   from {
-    transform: translate(-50%, -150%);
+    transform: translateY(-40vh) scale(0.8);
   }
 }
 
