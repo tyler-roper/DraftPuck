@@ -13,7 +13,8 @@ import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
 import { useGameSummariesStore } from '@/stores/gameSummaries'
 import { MAX_BOTS } from '@/helpers/botHelpers'
-import { uniqueInArray } from '@/helpers/validationHelpers'
+import { optionalJoinCode, uniqueInArray } from '@/helpers/validationHelpers'
+import { getErrorMessage } from '@/helpers/requestHelpers'
 import LobbyService from '@/services/LobbyService'
 import CreateLobbyRequest from '@/models/createLobbyRequest'
 
@@ -22,26 +23,29 @@ interface CreateLobbyViewModel {
   picksPerTeam: number
   gameIds: number[]
   bots: Bot[]
+  joinCode: string
 }
 
 const toast = useToast()
 const router = useRouter()
 const gameSummariesStore = useGameSummariesStore()
 const { gameSummaries } = storeToRefs(gameSummariesStore)
-const { seemsLoggedIn } = storeToRefs(useUserStore())
+const { seemsLoggedIn, isAdmin } = storeToRefs(useUserStore())
 const isCreatingLobby = ref(false)
 
 const form = ref<CreateLobbyViewModel>({
   nickname: '',
   picksPerTeam: 1,
   gameIds: [],
-  bots: []
+  bots: [],
+  joinCode: ''
 })
 
 // The server validates all of this too; these are for quick feedback.
 const rules = computed(() => ({
   nickname: { requiredIf: requiredIf(() => !seemsLoggedIn.value), maxLength: maxLength(25) },
   picksPerTeam: { required, maxValue: maxValue(9), minValue: minValue(1), integer },
+  joinCode: { joinCode: helpers.withMessage('Four letters', optionalJoinCode) },
   gameIds: { required, minLength: minLength(1), maxLength: maxLength(gameSummaries.value.length) },
   bots: {
     maxLength: maxLength(MAX_BOTS),
@@ -77,12 +81,19 @@ async function createLobby(e: Event) {
   try {
     isCreatingLobby.value = true
     const lobby = await LobbyService.createLobby(
-      new CreateLobbyRequest(form.value.nickname, form.value.picksPerTeam, true, form.value.bots, form.value.gameIds)
+      new CreateLobbyRequest(
+        form.value.nickname,
+        form.value.picksPerTeam,
+        true,
+        form.value.bots,
+        form.value.gameIds,
+        isAdmin.value && form.value.joinCode.trim() ? form.value.joinCode.trim().toUpperCase() : undefined
+      )
     )
 
     router.push({ name: 'Lobby', params: { joinCode: lobby.joinCode } })
-  } catch {
-    toast.error('Something went wrong.')
+  } catch (error) {
+    toast.error(getErrorMessage(error, 'Something went wrong.'))
     isCreatingLobby.value = false
   }
 }
@@ -124,6 +135,27 @@ async function createLobby(e: Event) {
             placeholder="#"
             class="form-control dark"
             :class="{ 'is-invalid': v$.picksPerTeam.$error }"
+          />
+        </VInputWrapper>
+      </div>
+    </div>
+    <div class="row mt-3" v-if="isAdmin">
+      <div class="col-12">
+        <div class="d-flex justify-content-between">
+          <label class="d-block form-label" for="joinCode">Lobby Code <span class="text-stone-400">(admin, optional)</span></label>
+          <span class="d-block invalid-feedback" v-if="v$.joinCode.$error">{{ v$.joinCode.$errors[0].$message }}</span>
+        </div>
+        <VInputWrapper icon="key" prefix="sr">
+          <input
+            type="text"
+            id="joinCode"
+            v-model="form.joinCode"
+            placeholder="Random"
+            maxlength="4"
+            autocomplete="off"
+            autocapitalize="characters"
+            class="form-control dark text-uppercase"
+            :class="{ 'is-invalid': v$.joinCode.$error }"
           />
         </VInputWrapper>
       </div>

@@ -24,7 +24,8 @@ public class LobbiesController(IMediator mediator) : BaseController()
             Bots = request.Bots,
             GameIds = request.GameIds,
             Name = request.Name,
-            PicksPerTeam = request.PicksPerTeam
+            PicksPerTeam = request.PicksPerTeam,
+            JoinCode = request.JoinCode
         };
 
         var lobbyDto = await mediator.Send(command);
