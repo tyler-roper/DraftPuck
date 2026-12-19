@@ -4,7 +4,7 @@ import { standingSubtitle } from '@/helpers/recapHelpers'
 import type { TvStanding } from '@/helpers/tvHelpers'
 
 /**
- * Everyone in the lobby on the TV: their picks tonight (lit up once they've scored), the drinks they have to hand out,
+ * Everyone in the lobby on the TV: how many players they picked tonight (and their goals), the drinks they have to hand out,
  * have handed out and have taken. Rows slide when the order changes, and a count that changes pops.
  */
 defineProps<{ standings: TvStanding[]; hats: boolean }>()
@@ -21,13 +21,12 @@ defineProps<{ standings: TvStanding[]; hats: boolean }>()
         <VTvAvatar class="avatar" :member="standing.member" :hat="hats" />
         <div class="who">
           <div class="name">{{ standing.member.name }}</div>
-          <div class="subtitle">{{ standingSubtitle(standing.member, undefined) }}</div>
-          <div class="picks">
-            <span v-for="pick in standing.picks" :key="pick.id" class="pick" :class="{ scored: pick.goals > 0 }">
-              {{ pick.name }}<small>{{ pick.team }}</small
-              ><b v-if="pick.goals > 0">🚨{{ pick.goals > 1 ? `×${pick.goals}` : '' }}</b>
-            </span>
-            <span v-if="!standing.picks.length" class="no-picks">No picks yet</span>
+          <div class="meta">
+            <span v-if="standingSubtitle(standing.member, undefined)" class="subtitle">{{ standingSubtitle(standing.member, undefined) }}</span>
+            <span class="pick-count">{{ standing.picks ? `${standing.picks} ${standing.picks === 1 ? 'pick' : 'picks'}` : 'No picks yet' }}</span>
+            <span v-if="standing.goals" :key="standing.goals" class="goals"
+              >🚨 {{ standing.goals }} {{ standing.goals === 1 ? 'goal' : 'goals' }}</span
+            >
           </div>
         </div>
         <div class="stats">
@@ -66,9 +65,9 @@ defineProps<{ standings: TvStanding[]; hats: boolean }>()
   align-items: center;
   gap: 0.7em;
   // Rows share the panel's height, shrinking (to a point) when the lobby is big.
-  flex: 0 1 4.6em;
-  min-height: 2.8em;
-  padding: 0.4em 0.7em;
+  flex: 0 1 5em;
+  min-height: 3.4em;
+  padding: 0.7em 0.9em;
   border-radius: 0.7em;
   background: rgba(41, 37, 36, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -99,68 +98,43 @@ defineProps<{ standings: TvStanding[]; hats: boolean }>()
 .name {
   font-weight: 800;
   font-size: 1.25em;
-  line-height: 1.1;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+// One line under the name: their title, how many players they picked, and a badge once those picks have scored.
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.3em;
+  font-size: 0.75em;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .subtitle {
-  font-size: 0.7em;
-  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: map-get($custom-colors, 'stone-400');
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.subtitle:empty {
-  display: none;
+.pick-count {
+  color: map-get($custom-colors, 'stone-300');
 }
 
-.picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25em;
-  margin-top: 0.2em;
-  height: 1.35em;
-  overflow: hidden;
-}
-
-.pick {
-  padding: 0 0.4em;
+.goals {
+  padding: 0 0.45em;
   border-radius: 0.35em;
-  background: rgba(255, 255, 255, 0.08);
-  font-size: 0.75em;
-  font-weight: 700;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-
-.pick small {
-  margin-left: 0.3em;
-  font-size: 0.8em;
-  color: map-get($custom-colors, 'stone-400');
-}
-
-.pick.scored {
   background: #15803d;
   box-shadow: 0 0 0.6em rgba(34, 197, 94, 0.6);
-}
-
-.pick.scored small {
-  color: #dcfce7;
-}
-
-.pick b {
-  margin-left: 0.25em;
-}
-
-.no-picks {
-  font-size: 0.75em;
-  color: map-get($custom-colors, 'stone-500');
+  line-height: 1.6;
+  animation: bump 0.9s ease-out;
 }
 
 .stats {

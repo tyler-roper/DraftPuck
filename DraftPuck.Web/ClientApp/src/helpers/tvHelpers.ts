@@ -20,17 +20,6 @@ export function tvTheme(requested: unknown, now: Date): TvTheme {
   return isChristmasSeason ? 'christmas' : 'plain'
 }
 
-/** A player a member picked, as the TV shows it beside them. */
-export interface TvPick {
-  id: string
-  /** "McDavid". */
-  name: string
-  /** "EDM". */
-  team: string
-  /** Goals tonight (not counting the shootout). */
-  goals: number
-}
-
 /** A row of the TV's standings. */
 export interface TvStanding {
   member: LobbyMember
@@ -38,10 +27,13 @@ export interface TvStanding {
   toGive: number
   given: number
   taken: number
-  picks: TvPick[]
+  /** How many players they picked tonight. */
+  picks: number
+  /** Goals their picks have scored tonight (not counting the shootout). */
+  goals: number
 }
 
-/** Every member with their drinks and tonight's picks, most drinks given first (as the post-game standings). */
+/** Every member with their drinks, picks and goals tonight, most drinks given first (as the post-game standings). */
 export function tvStandings(lobby: Lobby, games: Game[]): TvStanding[] {
   return recapStandings(lobby).map(({ member, given, taken }) => {
     const activePicks = member.picks.filter((p) => p.isActive)
@@ -50,22 +42,17 @@ export function tvStandings(lobby: Lobby, games: Game[]): TvStanding[] {
       given,
       taken,
       toGive: activePicks.flatMap((p) => p.drinks).filter((d) => !d.recipientLobbyMemberId).length,
-      picks: activePicks.map((pick) =>
-        tvPick(
-          pick,
-          games.find((g) => g.id === pick.gameId)
-        )
-      )
+      picks: activePicks.length,
+      goals: activePicks.reduce((sum, pick) => sum + goalsTonight(pick, games), 0)
     }
   })
 }
 
-function tvPick(pick: LobbyMemberPick, game: Game | undefined): TvPick {
-  const team = game && (game.homeTeam.id === pick.teamId ? game.homeTeam : game.awayTeam)
-  const player = game?.playerSummaries.find((p) => p.id === pick.playerId) ?? team?.roster.find((p) => p.id === pick.playerId)
-  const goals =
+function goalsTonight(pick: LobbyMemberPick, games: Game[]): number {
+  const game = games.find((g) => g.id === pick.gameId)
+  return (
     game?.plays.filter((p) => p.type === PlayType.Goal && p.primaryPlayerId === pick.playerId && p.periodType !== PeriodType.Shootout).length ?? 0
-  return { id: pick.id, name: player?.lastName ?? '?', team: team?.abbreviation ?? '', goals }
+  )
 }
 
 /** Something that just happened, shown big on the TV. */

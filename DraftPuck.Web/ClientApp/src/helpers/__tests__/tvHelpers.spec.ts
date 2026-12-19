@@ -79,7 +79,7 @@ describe('tvTheme', () => {
 })
 
 describe('tvStandings', () => {
-  it("gives each member's drinks and tonight's active picks, with their goals, most given first", () => {
+  it("gives each member's drinks, tonight's active picks and their goals, most given first", () => {
     const tyler = member('t', 'Tyler', [pick('p1', MCDAVID, [drink(1, 'm'), drink(2)]), pick('p2', 5, [], { isActive: false })])
     const mitch = member('m', 'Mitch')
     const games = [game(LOBBY_GAME, [goal(1), goal(2), goal(3, { periodType: PeriodType.Shootout })])]
@@ -88,13 +88,13 @@ describe('tvStandings', () => {
 
     expect(first.member.name).toBe('Tyler')
     expect(first).toMatchObject({ given: 1, taken: 0, toGive: 1 })
-    expect(first.picks).toEqual([{ id: 'p1', name: 'McDavid', team: 'EDM', goals: 2 }])
-    expect(second).toMatchObject({ given: 0, taken: 1, toGive: 0, picks: [] })
+    expect(first).toMatchObject({ picks: 1, goals: 2 })
+    expect(second).toMatchObject({ given: 0, taken: 1, toGive: 0, picks: 0, goals: 0 })
   })
 
-  it("still shows a pick whose game isn't loaded", () => {
+  it("counts a pick whose game isn't loaded, with no goals yet", () => {
     const [standing] = tvStandings(lobby([member('t', 'Tyler', [pick('p1', MCDAVID)])]), [])
-    expect(standing.picks).toEqual([{ id: 'p1', name: '?', team: '', goals: 0 }])
+    expect(standing).toMatchObject({ picks: 1, goals: 0 })
   })
 })
 
