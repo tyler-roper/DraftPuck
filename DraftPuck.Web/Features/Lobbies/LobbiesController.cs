@@ -8,6 +8,7 @@ using DraftPuck.Application.Features.Lobbies.Management;
 using DraftPuck.Application.Features.Lobbies.Members;
 using DraftPuck.Application.Features.Lobbies.Messages;
 using DraftPuck.Application.Features.Lobbies.Picks;
+using DraftPuck.Application.Features.Lobbies.Watching;
 using DraftPuck.Application.Features.Users;
 
 namespace DraftPuck.Web.Features.Lobbies;
@@ -61,6 +62,11 @@ public class LobbiesController(IMediator mediator) : BaseController()
         var events = await mediator.Send(query);
         return Ok(events);
     }
+
+    /// <summary>A live lobby, its chat and its feed, for a screen watching it without playing (the TV page).</summary>
+    [HttpGet("{code}/watch")]
+    public async Task<ActionResult<WatchedLobbyDto>> WatchLobby(string code) =>
+        Ok(await mediator.Send(new WatchLobbyQuery { Code = code }));
 
     [HttpPost("{code}/join")]
     public async Task<ActionResult<LobbyDto>> JoinLobbyByCode(string code, JoinLobbyRequestDto request)

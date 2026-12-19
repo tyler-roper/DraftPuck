@@ -75,6 +75,7 @@ async function sendInvites() {
 }
 
 const stateText = { invited: 'Invited', member: 'In lobby' }
+const tvSite = window.location.host
 </script>
 
 <template>
@@ -130,6 +131,20 @@ const stateText = { invited: 'Invited', member: 'In lobby' }
             Send Invite{{ selected.length > 1 ? `s (${selected.length})` : '' }}
           </VButton>
         </template>
+
+        <div class="text-uppercase fw-bold fs-7 text-stone-400 mt-4 mb-2">Show on a TV</div>
+        <p class="text-stone-400 fs-7 mb-2">
+          Put the players, the feed and the chat up for the room: open <strong class="text-stone-0">{{ tvSite }}/tv</strong> on the TV and enter
+          <strong class="text-stone-0">{{ joinCode }}</strong>, or open it here and cast the tab.
+        </p>
+        <router-link
+          :to="{ name: 'LobbyTv', params: { joinCode } }"
+          target="_blank"
+          class="btn btn-stone-900 text-stone-0 fw-bold w-100 p-3 d-flex align-items-center justify-content-center"
+        >
+          <VIcon icon="screen" class="me-2" />
+          <span>Open TV View</span>
+        </router-link>
       </div>
     </div>
   </div>

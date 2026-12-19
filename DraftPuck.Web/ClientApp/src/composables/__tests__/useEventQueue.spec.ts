@@ -44,6 +44,23 @@ describe('useEventQueue', () => {
     expect(queue.current.value?.id).toBe('b')
   })
 
+  it('can show each event for its own duration', async () => {
+    scope = effectScope()
+    const queue = scope.run(() => useEventQueue<{ id: string; ms: number }>((e) => e.ms))!
+
+    queue.enqueue({ id: 'long', ms: 8000 })
+    queue.enqueue({ id: 'short', ms: 1000 })
+    expect(queue.waitingCount()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(7999)
+    expect(queue.current.value?.id).toBe('long')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queue.current.value?.id).toBe('short')
+    expect(queue.waitingCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(queue.current.value).toBeUndefined()
+  })
+
   it('stops when its component goes away', async () => {
     const queue = create()
     queue.enqueue(drink('a'))

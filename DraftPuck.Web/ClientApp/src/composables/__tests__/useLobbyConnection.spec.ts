@@ -103,6 +103,14 @@ describe('useLobbyConnection', () => {
     vi.useRealTimers()
   })
 
+  it('watches the lobby instead of joining it, for a screen that is not a member', async () => {
+    scope = effectScope()
+    await scope.run(() => useLobbyConnection({ joinCode: 'ABCD', isWatching: true, handlers: {}, resync }))!.start()
+
+    expect(connections[0].invoke).toHaveBeenCalledWith('WatchLobby', 'ABCD')
+    expect(resync).toHaveBeenCalledOnce()
+  })
+
   it('connects, joins the lobby group, then resyncs once', async () => {
     await create().start()
 
@@ -186,6 +194,16 @@ describe('useLobbyConnection', () => {
     await vi.advanceTimersByTimeAsync(5 * 60_000)
 
     expect(resync).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps resyncing every five minutes even when the first load failed', async () => {
+    network.failingStarts = 100
+    resync.mockRejectedValueOnce(new Error('offline'))
+
+    await expect(create().start()).rejects.toThrow('offline')
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+
+    expect(resync).toHaveBeenCalledTimes(2)
   })
 
   it('stops everything when its component goes away', async () => {
