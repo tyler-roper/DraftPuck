@@ -16,7 +16,13 @@ defineProps<{ standings: TvStanding[]; hats: boolean }>()
       <span>{{ hats ? '🎄' : '🏒' }}</span> Players
     </header>
     <TransitionGroup tag="ol" name="standing" class="rows">
-      <li v-for="(standing, i) in standings" :key="standing.member.id" class="standing" :class="{ waiting: standing.toGive > 0 }">
+      <li
+        v-for="(standing, i) in standings"
+        :key="standing.member.id"
+        class="standing"
+        :class="{ waiting: standing.toGive > 0, 'has-banner': !!standing.bannerUrl }"
+        :style="standing.bannerUrl ? { '--banner': `url(${standing.bannerUrl})` } : undefined"
+      >
         <span class="rank">{{ i === 0 && standing.given > 0 ? '👑' : i + 1 }}</span>
         <VTvAvatar class="avatar" :member="standing.member" :hat="hats" />
         <div class="who">
@@ -74,6 +80,21 @@ defineProps<{ standings: TvStanding[]; hats: boolean }>()
   overflow: hidden;
 }
 
+// A signed-up player's row is drawn on their banner, darkened so the name and numbers read from across the room.
+.standing.has-banner {
+  background:
+    linear-gradient(90deg, rgba(20, 17, 16, 0.6), rgba(20, 17, 16, 0.15) 45%, rgba(20, 17, 16, 0.7) 75%),
+    var(--banner) center / cover no-repeat,
+    rgba(41, 37, 36, 0.92);
+}
+
+.standing.has-banner .name {
+  text-shadow: 0 0.08em 0.3em rgba(0, 0, 0, 0.9);
+}
+
+.standing.has-banner .meta {
+  text-shadow: 0 0.08em 0.25em rgba(0, 0, 0, 0.9);
+}
 .standing.waiting {
   border-color: rgba(255, 177, 0, 0.55);
 }
