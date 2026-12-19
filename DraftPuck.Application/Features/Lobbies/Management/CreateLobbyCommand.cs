@@ -8,4 +8,6 @@ public class CreateLobbyCommand : IRequest<LobbyDto>
     public List<BotDto> Bots { get; set; } = [];
     public List<int> GameIds { get; set; } = [];
     public Guid CreatorUserId { get; set; }
+    /// <summary>A code the creator chose, instead of a random one: admins only. See <see cref="LobbyJoinCodes"/>.</summary>
+    public string? JoinCode { get; set; }
 }

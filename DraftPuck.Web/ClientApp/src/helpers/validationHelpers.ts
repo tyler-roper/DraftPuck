@@ -34,3 +34,9 @@ export function optionalPassword(value?: string) {
   if (value.length > 25 || value.trim().length < 8) return false // matches the server: at least 8 characters besides spaces
   return true
 }
+
+/** A lobby code someone chose (admins can): blank for a random one, or four letters in either case, like the server. */
+export function optionalJoinCode(value?: string) {
+  if (!value || value.trim().length === 0) return true
+  return /^[A-Za-z]{4}$/.test(value.trim())
+}

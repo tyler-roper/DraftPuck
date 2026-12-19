@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nickname, optionalPassword, password } from '@/helpers/validationHelpers'
+import { nickname, optionalJoinCode, optionalPassword, password } from '@/helpers/validationHelpers'
 
 describe('nickname', () => {
   it.each(['Sam', 'sam_99', "O'Reilly", 'Big Sam'])('accepts %s', (value) => {
@@ -32,5 +32,15 @@ describe('optionalPassword', () => {
     expect(optionalPassword('')).toBe(true)
     expect(optionalPassword('short')).toBe(false)
     expect(optionalPassword('long-enough')).toBe(true)
+  })
+})
+
+describe('optionalJoinCode', () => {
+  it.each([undefined, '', '  ', 'XMAS', 'xmas', ' Xmas '])('accepts %s', (value) => {
+    expect(optionalJoinCode(value)).toBe(true)
+  })
+
+  it.each(['XMA', 'XMASS', 'XM4S', 'X MS'])('rejects %s', (value) => {
+    expect(optionalJoinCode(value)).toBe(false)
   })
 })
