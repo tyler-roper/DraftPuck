@@ -123,6 +123,16 @@ describe('celebrationFor', () => {
     expect(christmas.text).toContain('gifts')
   })
 
+  it('names who arrived in the banner title, so its emoji is not read as the arrival', () => {
+    const arrival = (type: LobbyEventType, theme: 'plain' | 'christmas', lobbyMemberId = 'm') =>
+      celebrationFor(FeedItem.fromLobbyEvent(lobbyEvent(type, { lobbyMemberId })), l, theme)!
+
+    expect(arrival(LobbyEventType.UserJoined, 'christmas')).toMatchObject({ title: 'Mitch joined the party', emoji: '🎉' })
+    expect(arrival(LobbyEventType.UserJoined, 'plain')).toMatchObject({ title: 'Mitch joined', emoji: '👋' })
+    expect(arrival(LobbyEventType.UserRejoined, 'christmas').title).toBe('Mitch is back')
+    expect(arrival(LobbyEventType.UserJoined, 'christmas', 'gone').title).toBe('Someone joined the party')
+  })
+
   it('banners callouts and news, and leaves quieter items to the feed', () => {
     const banner = (type: LobbyEventType) => celebrationFor(FeedItem.fromLobbyEvent(lobbyEvent(type)), l, 'plain')
 

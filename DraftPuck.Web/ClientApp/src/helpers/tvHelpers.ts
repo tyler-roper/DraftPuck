@@ -151,17 +151,21 @@ export function celebrationFor(item: FeedItem, lobby: Lobby, theme: TvTheme): Ce
     case LobbyEventType.PickScratched:
       return { ...base, kind: 'news', isTakeover: false, title: event.title, text: event.text, color: '#57534e', emoji: '📢', durationMs: NEWS_MS }
     case LobbyEventType.UserJoined:
-    case LobbyEventType.UserRejoined:
+    case LobbyEventType.UserRejoined: {
+      // The name leads, so an emoji in front isn't read as who arrived ("🎅 Joined the party").
+      const who = memberName(lobby, event.lobbyMemberId) ?? 'Someone'
+      const isBack = event.lobbyEventType === LobbyEventType.UserRejoined
       return {
         ...base,
         kind: 'news',
         isTakeover: false,
-        title: isChristmas ? 'Joined the party' : event.title,
+        title: isBack ? `${who} is back` : isChristmas ? `${who} joined the party` : `${who} joined`,
         text: event.text,
         color: isChristmas ? '#15803d' : '#007bff',
-        emoji: isChristmas ? '🎅' : '👋',
+        emoji: isChristmas ? '🎉' : '👋',
         durationMs: NEWS_MS
       }
+    }
     default:
       return undefined
   }
