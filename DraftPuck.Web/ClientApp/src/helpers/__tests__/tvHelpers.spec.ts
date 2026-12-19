@@ -92,6 +92,17 @@ describe('tvStandings', () => {
     expect(second).toMatchObject({ given: 0, taken: 1, toGive: 0, picks: 0, goals: 0 })
   })
 
+  it("draws a signed-up player's row on their banner, and a guest's on none", () => {
+    const banner = { id: 'b', imagePath: '/banners/fire.png', uniqueIdentifier: 'fire', achievementId: null }
+    const player = { ...member('t', 'Tyler'), isGuest: false, banner }
+    const guest = { ...member('g', 'Guest'), isGuest: true, banner }
+
+    const rows = tvStandings(lobby([player, guest]), [])
+
+    expect(rows.find((r) => r.member.id === 't')!.bannerUrl).toBe('/banners/fire.png')
+    expect(rows.find((r) => r.member.id === 'g')!.bannerUrl).toBeUndefined()
+  })
+
   it("counts a pick whose game isn't loaded, with no goals yet", () => {
     const [standing] = tvStandings(lobby([member('t', 'Tyler', [pick('p1', MCDAVID)])]), [])
     expect(standing).toMatchObject({ picks: 1, goals: 0 })

@@ -8,6 +8,7 @@ import { goalDrinks } from '@/helpers/feedHelpers'
 import { messageForDrinkEvent } from '@/helpers/drinkMessageHelpers'
 import { memberName } from '@/helpers/memberNameHelpers'
 import { recapStandings } from '@/helpers/recapHelpers'
+import { memberBannerUrl } from '@/helpers/bannerHelpers'
 import { escapeHtml } from '@/helpers/htmlHelpers'
 
 /** How the TV page is dressed: for Christmas (snow, lights, Santa hats), or as the app always looks. */
@@ -31,6 +32,8 @@ export interface TvStanding {
   picks: number
   /** Goals their picks have scored tonight (not counting the shootout). */
   goals: number
+  /** Their banner, drawn behind their row; none for guests. */
+  bannerUrl?: string
 }
 
 /** Every member with their drinks, picks and goals tonight, most drinks given first (as the post-game standings). */
@@ -43,7 +46,8 @@ export function tvStandings(lobby: Lobby, games: Game[]): TvStanding[] {
       taken,
       toGive: activePicks.flatMap((p) => p.drinks).filter((d) => !d.recipientLobbyMemberId).length,
       picks: activePicks.length,
-      goals: activePicks.reduce((sum, pick) => sum + goalsTonight(pick, games), 0)
+      goals: activePicks.reduce((sum, pick) => sum + goalsTonight(pick, games), 0),
+      bannerUrl: memberBannerUrl(member)
     }
   })
 }

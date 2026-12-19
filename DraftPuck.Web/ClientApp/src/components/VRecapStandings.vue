@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { memberAvatar, recapStandings, standingSubtitle } from '@/helpers/recapHelpers'
 import { memberNameScale } from '@/helpers/memberNameHelpers'
+import { memberBannerUrl } from '@/helpers/bannerHelpers'
 
 /** The post-game page's Standings tab: everyone by drinks given, on their banner, fading in one after another. */
 const props = defineProps<{
@@ -22,7 +23,10 @@ onMounted(() => {
 })
 onUnmounted(() => timers.forEach((t) => window.clearTimeout(t)))
 
-const banner = (member: LobbyMember) => (!member.isGuest && member.banner?.imagePath ? { 'background-image': `url(${member.banner.imagePath})` } : {})
+const banner = (member: LobbyMember) => {
+  const url = memberBannerUrl(member)
+  return url ? { 'background-image': `url(${url})` } : {}
+}
 
 function iconClass(member: LobbyMember) {
   const isViewer = currentUser.value?.id === member.userId
