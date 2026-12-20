@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { rainDrops } from '@/helpers/calloutHelpers'
-import { celebrationFor, goalDrinkers, joinNames, type Celebration, type TvTheme } from '@/helpers/tvHelpers'
+import { celebrationFor, drinksToGive, goalGivers, joinNames, type Celebration, type TvTheme } from '@/helpers/tvHelpers'
 import { lightTeamLogoUrl } from '@/helpers/teamLogos'
 import type FeedItem from '@/models/feedItem'
 
@@ -29,11 +29,11 @@ const c = computed<Celebration>(() => {
 const text = computed(() => c.value.text)
 const goal = computed(() => c.value.goal)
 const logo = computed(() => (goal.value?.teamAbbreviation ? lightTeamLogoUrl({ abbreviation: goal.value.teamAbbreviation }) : undefined))
-/** Who drinks for the goal, filled in as the drinks arrive. */
-const drinkers = computed(() => {
+/** Who has the goal's drinks to hand out, filled in as the drinks arrive. */
+const givers = computed(() => {
   const g = goal.value
   if (!g) return []
-  return goalDrinkers(props.lobby, g.gameId, g.playId, g.playerId)
+  return goalGivers(props.lobby, g.gameId, g.playId, g.playerId)
 })
 // Made once per celebration (each gets a new component), so the drops don't reshuffle mid-fall.
 const drops = rainDrops(c.value.isTakeover ? 46 : 24)
@@ -79,9 +79,9 @@ const drops = rainDrops(c.value.isTakeover ? 46 : 24)
       <!-- HTML built from escaped names. -->
       <div class="text" v-html="text"></div>
       <div v-if="c.detail" class="detail" v-html="c.detail"></div>
-      <div v-if="goal && c.isTakeover" class="drinkers">
-        <template v-if="drinkers.length"
-          >🍺 Drink up, <strong>{{ joinNames(drinkers) }}</strong>!</template
+      <div v-if="goal && c.isTakeover" class="givers">
+        <template v-if="givers.length"
+          >🍺 <strong>{{ joinNames(givers) }}</strong> {{ drinksToGive(givers.length) }}!</template
         >
         <template v-else-if="goal.playerId != null">Nobody picked this one 🫠</template>
       </div>
@@ -175,7 +175,7 @@ const drops = rainDrops(c.value.isTakeover ? 46 : 24)
   color: rgba(255, 255, 255, 0.85);
 }
 
-.takeover .drinkers {
+.takeover .givers {
   margin-top: 0.8em;
   font-size: 2.2em;
   font-weight: 800;
@@ -183,7 +183,7 @@ const drops = rainDrops(c.value.isTakeover ? 46 : 24)
   animation: pulse 1s ease-in-out infinite alternate;
 }
 
-.takeover .drinkers:empty {
+.takeover .givers:empty {
   display: none;
 }
 
@@ -385,7 +385,7 @@ const drops = rainDrops(c.value.isTakeover ? 46 : 24)
     display: none;
   }
   .takeover .title,
-  .takeover .drinkers {
+  .takeover .givers {
     animation: none;
   }
 }
