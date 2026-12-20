@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { celebrationFor, goalDrinkers, joinNames, snowflakes, tvStandings, tvTheme } from '@/helpers/tvHelpers'
+import { celebrationFor, drinksToGive, goalGivers, joinNames, snowflakes, tvStandings, tvTheme } from '@/helpers/tvHelpers'
 import FeedItem from '@/models/feedItem'
 import LobbyEventType from '@/enums/lobbyEventType'
 import PlayType from '@/enums/playType'
@@ -157,19 +157,26 @@ describe('celebrationFor', () => {
   })
 })
 
-describe('goalDrinkers', () => {
+describe('goalGivers', () => {
   it('names who picked the scorer until the drinks arrive, then who earned one', () => {
     const tyler = member('t', 'Tyler', [pick('p1', MCDAVID)])
     const mitch = member('m', 'Mitch', [pick('p2', MCDAVID, [], { isActive: false })])
-    expect(goalDrinkers(lobby([tyler, mitch]), LOBBY_GAME, 1, MCDAVID)).toEqual(['Tyler'])
+    expect(goalGivers(lobby([tyler, mitch]), LOBBY_GAME, 1, MCDAVID)).toEqual(['Tyler'])
 
     tyler.picks[0].drinks.push(drink(1))
     const jo = member('j', 'Jo', [pick('p3', 8, [drink(1)])])
-    expect(goalDrinkers(lobby([tyler, mitch, jo]), LOBBY_GAME, 1, MCDAVID)).toEqual(['Tyler', 'Jo'])
+    expect(goalGivers(lobby([tyler, mitch, jo]), LOBBY_GAME, 1, MCDAVID)).toEqual(['Tyler', 'Jo'])
   })
 
   it('is nobody when the scorer is not known yet', () => {
-    expect(goalDrinkers(lobby([member('t', 'Tyler', [pick('p1', MCDAVID)])]), LOBBY_GAME, 1, undefined)).toEqual([])
+    expect(goalGivers(lobby([member('t', 'Tyler', [pick('p1', MCDAVID)])]), LOBBY_GAME, 1, undefined)).toEqual([])
+  })
+})
+
+describe('drinksToGive', () => {
+  it('says the givers hand drinks out, for one or several', () => {
+    expect(drinksToGive(1)).toBe('has a drink to give')
+    expect(drinksToGive(2)).toBe('have drinks to give')
   })
 })
 

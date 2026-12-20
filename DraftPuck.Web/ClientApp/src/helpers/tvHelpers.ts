@@ -176,14 +176,19 @@ export function celebrationFor(item: FeedItem, lobby: Lobby, theme: TvTheme): Ce
 }
 
 /**
- * Who a goal's drinks go to: the members who earned one, once the server has awarded them; until then, everyone with an
- * active pick of the scorer (who will). Names, in the lobby's order.
+ * Who has a goal's drinks to hand out: the members who earned one, once the server has awarded them; until then,
+ * everyone with an active pick of the scorer (who will). Names, in the lobby's order.
  */
-export function goalDrinkers(lobby: Lobby, gameId: number, playId: number, playerId: number | undefined): string[] {
+export function goalGivers(lobby: Lobby, gameId: number, playId: number, playerId: number | undefined): string[] {
   const earners = goalDrinks(lobby, gameId, playId).map((d) => d.earner)
   if (earners.length) return [...new Set(earners)]
   if (playerId == null) return []
   return lobby.members.filter((m) => m.picks.some((p) => p.isActive && p.gameId === gameId && p.playerId === playerId)).map((m) => m.name)
+}
+
+/** What follows the givers' names: they earned a drink to hand out, not one to drink. */
+export function drinksToGive(giverCount: number): string {
+  return giverCount === 1 ? 'has a drink to give' : 'have drinks to give'
 }
 
 /** "Sam", "Sam & Alex", "Sam, Alex & Jo". */
